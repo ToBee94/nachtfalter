@@ -58,7 +58,7 @@ def asm(src,obj,args=''):
     inv=dict(beq='bne',bne='beq',bcc='bcs',bcs='bcc',bmi='bpl',bpl='bmi')
     for _ in range(15):
         r=subprocess.run(f'{CA}ca65 -g {args} {src} -o {obj}',shell=True,capture_output=True,text=True);o=r.stdout+r.stderr;e={}
-        for f,n in re.findall(r'(\S+?)(?:\(\d+\))?:(\d+): Error: Range error',o): e.setdefault(f,set()).add(int(n))
+        for f,n in re.findall(r'(\S+?)(?:\(\d+\))?[:(](\d+)\)?: Error: Range error',o): e.setdefault(f,set()).add(int(n))
         if not e:
             if r.returncode: print(o[:3000]);sys.exit(1)
             return

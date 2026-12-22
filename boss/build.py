@@ -7,7 +7,7 @@ def asm(src):
     for _ in range(12):
         rc,o=run(f'{CA}ca65 -g {src}.s -o {src}.o')
         e={}
-        for f,n in re.findall(r'(\S+?)(?:\(\d+\))?:(\d+): Error: Range error',o): e.setdefault(f,set()).add(int(n))
+        for f,n in re.findall(r'(\S+?)(?:\(\d+\))?[:(](\d+)\)?: Error: Range error',o): e.setdefault(f,set()).add(int(n))
         if not e:
             if rc: print(o[:2500]);sys.exit(1)
             return

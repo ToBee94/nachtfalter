@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 - 2026-12-22
+### Neu
+- Animiertes Ladebild: Der Falter ist die Fortschrittsanzeige und bringt die Farben zurück
+- Kleines Startprogramm auf der Diskette, das auch das Hauptprogramm mit dem Schnelllader holt
+
 ## 1.2.0 - 2026-12-22
 ### Neu
 - Neue Gegner: Fadenspinne, Libelle, Spore, Mörserkröte

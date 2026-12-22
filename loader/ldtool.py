@@ -11,12 +11,12 @@ def cksum(d):
 def record(d,addr,ver): return b'NFDT'+ver.to_bytes(2,'little')+len(d).to_bytes(2,'little')+cksum(d).to_bytes(2,'little')+addr.to_bytes(3,'little')+b'\0\0\0'
 CFG='MEMORY { HD: start=$07FF,size=2,file=%O; M: start=$0801,size=$C7FF,file=%O; }\nSEGMENTS { HDR: load=HD,type=ro; CODE: load=M,type=rw; }\n'
 def ver(chunks): return zlib.crc32(b''.join(a.to_bytes(3,'little')+len(d).to_bytes(2,'little')+d for d,a in chunks))&0xffff
-def info(chunks):
+def info(chunks,v=None):
     assert 1<=len(chunks)<=4 and all(1<=len(d)<=MAXC for d,a in chunks)
     f=lambda g:','.join(str(g(*c)) for c in (chunks+[(b'',0)]*4)[:4])
     pg=[(len(d)+255)//256 for d,a in chunks];st=min(255,255*128//sum(pg))
     base=[sum(pg[:i])*st>>7 for i in range(4)]
-    o=f'LD_N={len(chunks)}\nLD_VER=${ver(chunks):04X}\nLD_STEP={st}\n.macro LDTABLES\n'
+    o=f'LD_N={len(chunks)}\nLD_VER=${ver(chunks) if v is None else v:04X}\nLD_STEP={st}\n.macro LDTABLES\n'
     for n,g in dict(tl0=lambda d,a:len(d)&255,tl1=lambda d,a:len(d)>>8,ts0=lambda d,a:cksum(d)&255,ts1=lambda d,a:cksum(d)>>8,ta0=lambda d,a:a&255,ta1=lambda d,a:a>>8&255,ta2=lambda d,a:a>>16).items(): o+=f'{n}: .byte {f(g)}\n'
     return o+'tp: .byte '+','.join(str(min(255,b)) for b in base)+'\n.endmacro\n'
 def daten(name,part,out,ntotal,idx):

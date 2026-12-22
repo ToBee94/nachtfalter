@@ -298,12 +298,20 @@ INL i64 now(void){return busc*3360+fast*(3360/ratio);}
 static int lcmp(const void*a,const void*b){return ltime[*(int*)b]>ltime[*(int*)a]?1:-1;}
 
 static void (*pchook)(void);
+static int pcdisk(void){static int d=-1;if(d<0)d=getenv("C64_DISK")!=0;return d&&(pdat&2);}
 static void cpu(void){
   while(!quit){
     if(UNL(np2)){nmip=np1=np2=0;intr(0xfffa);}
     static u8 pI=1; 
     if(UNL(ip2)&&!pI){intr(0xfffe);}
     if(UNL(pchook!=0))pchook();
+    /* KERNAL LOAD aus einem Ordner (Umgebung C64_DISK), seitenweise wie ein Laufwerk */
+    if(UNL(PC==0xffd5)&&pcdisk()){for(int i=0;i<40;i++)rd(0xffd5);static FILE*lf;static int la,lfr;
+      if(!lf){char fn[600];int n=R[0xb7];snprintf(fn,500,"%s/",getenv("C64_DISK"));int o=strlen(fn);for(int i=0;i<n;i++)fn[o+i]=R[(R[0xbb]|R[0xbc]<<8)+i];fn[o+n]=0;lf=fopen(fn,"rb");
+        if(!lf){fC=1;A=4;PC=(rd(0x100|(u8)(S+1))|rd(0x100|(u8)(S+2))<<8)+1;S+=2;continue;}la=fgetc(lf);la|=fgetc(lf)<<8;fI=0;lfr=frame;}
+      if(frame-lfr>=2){lfr=frame;int c=0;for(int i=0;i<256&&(c=fgetc(lf))!=EOF;i++)R[la++]=c;R[0xae]=la;R[0xaf]=la>>8;
+        if(c==EOF){fclose(lf);lf=0;R[0x90]=0x40;fC=0;X=la;Y=la>>8;PC=(R[0x100|(u8)(S+1)]|R[0x100|(u8)(S+2)]<<8)+1;S+=2;}}
+      continue;}
     u16 pc0=PC;trace[trp++&31]=PC;u8 oldI=2;u16 e;u8 v;
 #define BRA(k) {signed char d=rd(PC++);if(k){rd(PC);u16 t=PC+d;if((t^PC)&0xff00)rd((PC&0xff00)|(t&255));PC=t;}break;}
 #define LD(op,m,x) case op:{e=m;v=rd(e);x;break;}

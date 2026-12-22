@@ -25,7 +25,10 @@ Einstellungen am Ultimate 64 (F2):
 | Bild | PAL |
 
 Nacheinander starten: `NFDATEN1.prg`, `NFDATEN2.prg`, `Nachtfalter_Ultimate.prg`.
-Die Daten bleiben bis zum Ausschalten im REU. Alternativ von Diskette: `LOAD"*",8,1` und `RUN`.
+Die Daten bleiben bis zum Ausschalten im REU. 
+
+Bequemer: `Nachtfalter_Ultimate.d64` in Laufwerk 8 einhängen und nur `Nachtfalter_Ultimate.prg` starten, oder ganz von Diskette mit `LOAD"*",8,1` und `RUN`.
+Dann erscheint das Ladebild: Der Falter fliegt durchs Bild und bringt das Licht zurück.
 
 **Nach jedem neuen Build beide NFDATEN-Dateien neu starten**, sonst passen Daten und Programm nicht zusammen.
 
@@ -81,7 +84,7 @@ Sie sind urheberrechtlich geschützt und deshalb nicht enthalten. Die Tests prü
 | `boss/` | Endkampf |
 | `audio/` | Musik und Effekte, Quellen in `audio/work/` |
 | `gfx/` | Grafik samt Generatoren |
-| `loader/` | Schnelllader und Disketten-Erzeugung |
+| `loader/` | Schnelllader mit animiertem Ladebild und Disketten-Erzeugung |
 | `emu/` | Ultimate-64-Emulator für die Tests |
 | `docs/` | Technische Beschreibung |
 

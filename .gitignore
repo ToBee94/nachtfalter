@@ -7,6 +7,7 @@ src/pk
 src/*.bin
 src/*.pkl
 src/main.prg
+src/boot.prg
 src/play.s
 src/ext.s
 src/aud.s
@@ -23,6 +24,11 @@ boss/h_head.inc
 world/ov_map.bin
 world/mainlab.inc
 loader/lddrv.bin
+loader/ldinfo.inc
+loader/ldinfo4.inc
+src/pic.pk
+src/mlen.inc
+src/a.out
 emu/u64
 # C64-ROMs sind urheberrechtlich geschuetzt und gehoeren nicht ins Repo
 roms/
@@ -33,3 +39,4 @@ __pycache__/
 .idea/
 *.ppm
 *.wav
+src/leer.bin

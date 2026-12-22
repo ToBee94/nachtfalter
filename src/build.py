@@ -55,7 +55,7 @@ sys.path.insert(0,'../loader');import ldtool,mkdisk
 D1=blob[1];chunks=[(D1[i:i+0x8000],0xF30000+i) for i in range(0,len(D1),0x8000)]
 NL=os.environ.get('NOLD')
 if not NL: ldtool.make(chunks,'../dist/loader')
-open('ldr.cfg','w').write('MEMORY { ZP: start=$02,size=$1e; A: start=$C000,size=$1000,file="ldr.bin"; }\nSEGMENTS { ZEROPAGE: load=ZP,type=zp,optional=yes; CODE: load=A,type=rw; RODATA: load=A,type=ro,optional=yes; }\n')
+open('ldr.cfg','w').write('MEMORY { ZP: start=$02,size=$1e; A: start=$C000,size=$1000,file=%O; }\nSEGMENTS { ZEROPAGE: load=ZP,type=zp,optional=yes; CODE: load=A,type=rw; RODATA: load=A,type=ro,optional=yes; }\n')
 if NL: open('ldr.bin','wb').write(b'\x18\x60')
 else:
     asm('ldr.s','ldr.o');rc,o=run(f'{CA}ld65 -C ldr.cfg ldr.o -o ldr.bin');assert not rc,o
@@ -65,7 +65,9 @@ asm('main.s','main.o');rc,o=run(f'{CA}ld65 -C link.cfg main.o -m main.map -Ln ma
 if rc: print(o);sys.exit(1)
 for l in open('main.map'):
     if re.match(r'(CODE|RODATA|STATE|BSS|ZEROPAGE) ',l): print(l.strip())
-p=rd('main.prg');p=p.ljust(2+0x37FF,b'\0')+blob[0].ljust(0x8000,b'\0')+rd('ldr.bin')
+PIC=rd(G+'loadpic.bin');assert len(PIC)==10256 and len(blob[0])<=0x8000-10256      # Ladebild ans Ende des Datenteils: $97F0
+p=rd('main.prg');p=p.ljust(2+0x37FF,b'\0')+blob[0].ljust(0x8000-10256,b'\0')+PIC+rd('ldr.bin')
+assert len(p)-2+0x801<=0xD000
 ML=labels('main.lbl');open('mainlab.inc','w').write(open('../gfx/gfx.inc').read()+''.join(f'{k}=${v:04X}\n' for k,v in ML.items() if re.match(r'^[A-Za-z_]\w*$',k) and not k.startswith(('P_','N_','H_')))+open('aulab.inc').read())
 open('intro.cfg','w').write('MEMORY { A: start=$8000,size=$4000,file="ov_intro.bin"; }\nSEGMENTS { CODE: load=A,type=rw; }\n')
 open('ext.cfg','w').write('MEMORY { A: start=$A000,size=$1600,file="ov_ext.bin"; }\nSEGMENTS { CODE: load=A,type=rw; }\n')
@@ -78,7 +80,18 @@ asm('ext.s','ext.o');rc,o=run(f'{CA}ld65 -C ext.cfg ext.o -o ov_ext.bin');assert
 print('Zusatzmodul',len(rd('ov_ext.bin')),'von',0x1600)
 if rd('ov_ext.bin')+rd('ov_intro.bin')+rd('../world/ov_map.bin')+rd('../boss/ov_boss.bin')!=old and len(sys.argv)<2: os.execvp('python3',['python3','build.py','x'])
 OUT='t.prg' if NL else '../dist/Nachtfalter_Ultimate.prg';open(OUT,'wb').write(p);print('PRG',len(p))
-NL or mkdisk.make('../dist/Nachtfalter_Ultimate.d64','../dist/Nachtfalter_Ultimate.prg',[f'../dist/loader/NFDATA{i+1}' for i in range(len(chunks))],il=9,skew=14)
+if not NL:
+    # Startprogramm fuer die Diskette: Lader + gepacktes Ladebild; das Hauptprogramm kommt als NFDATA3/4 mit dem Schnelllader (REU $F5)
+    out='../dist/loader';mc=[(p[2:][k:k+0x8000],0xF50000+k) for k in range(0,len(p)-2,0x8000)]
+    for k,(d,a) in enumerate(mc): open(f'{out}/NFDATA{len(chunks)+1+k}','wb').write(b'\0\x40'+d)
+    open('../loader/ldinfo4.inc','w').write(ldtool.info(chunks+mc,ldtool.ver(chunks)))
+    asm('ldr.s','ldrb.o','-D BOOT');rc,o=run(f'{CA}ld65 -C ldr.cfg ldrb.o -o ldrb.bin');assert not rc,o
+    run(f'{CA}ld65 -C ldr.cfg ldr.o -o ldr.bin')
+    open('pic.pk','wb').write(pack(PIC));open('mlen.inc','w').write(f'MLEN={len(p)-2}\n')
+    open('boot.cfg','w').write('MEMORY { HD: start=$07FF,size=2,file="boot.prg"; M: start=$0801,size=$37FF,file="boot.prg"; }\nSEGMENTS { HDR: load=HD,type=ro; CODE: load=M,type=rw; }\n')
+    asm('boot.s','boot.o','--bin-include-dir .');rc,o=run(f'{CA}ld65 -C boot.cfg boot.o -o boot.prg');assert not rc,o
+    print('Startprogramm',len(rd('boot.prg')))
+    print('frei auf Diskette',mkdisk.make('../dist/Nachtfalter_Ultimate.d64','boot.prg',[f'{out}/NFDATA{k+1}' for k in range(len(chunks+mc))],il=9,skew=14))
 import shutil
 if not NL:
     for i in range(len(chunks)): shutil.copy(f'../dist/loader/NFDATEN{i+1}.PRG',f'../dist/NFDATEN{i+1}.prg')

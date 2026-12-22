@@ -220,8 +220,12 @@ start: sei
  lda #0
  sta $df09
  sta $df0a
+ lda #$35         ; RAM unter dem BASIC mitsichern
+ sta 1
  lda #$90
  sta $df01
+ lda #$37
+ sta 1
  jsr LDBOOT
  bcc :+
  jmp nodata

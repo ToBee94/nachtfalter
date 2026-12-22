@@ -4,7 +4,11 @@ LD_ORG=$c000       ; the code runs here: chunks end below
 .endif
 ; test switches: LD_NOREU = no REU access, LD_ONLY = n loads only chunk n, LD_KERNAL = no fast loader, LD_SIM = drive speed with an ideal C64
 .scope ldr
+.ifdef BOOT
+.include "ldinfo4.inc"
+.else
 .include "ldinfo.inc"
+.endif
 cur=$02            ; track/sector wanted
 nxt=$04
 dst=$06
@@ -76,26 +80,38 @@ bck: jsr chk
  sta miss
 .endif
 load: jsr $ff84    ; CIAs, $01, VIC bank 0
- lda #$1b
+ lda #$0b
  sta $d011
- lda #$c8
- sta $d016
- lda #$15
- sta $d018
  lda #0
  sta $d020
  sta $d021
  sta $d015
  sta $d01a
- ldx #0
-: lda txt,x
- beq :+
- jsr $ffd2
- inx
- bne :-
-: lda #$1f         ; YSCROLL 7: badlines on lines 7 mod 8
+ ldx #psv-pdt      ; $2000-$3FFF sichern, Bild holen
+ ldy #$90
+ jsr pdma
+ ldx #ppi-pdt
+ ldy #$91
+ jsr pdma
+ ldx #pmo-pdt
+ jsr pdma
+ lda #39           ; alle Spalten dunkel
+ sta bp
+: jsr dimcol
+ dec bp
+ bpl :-
+ lda #0
+ sta lcol
+ sta flp
+ sta mcol
+ lda #$18          ; Schirm $0400, Bitmap $2000
+ sta $d018
+ lda #$d8
+ sta $d016
+ lda #$3f          ; YSCROLL 7: badlines on lines 7 mod 8
  sta $d011
  lda #0
+ sta cn
  jsr bar
 .ifndef LD_KERNAL
  jsr fopen         ; sets fst
@@ -128,6 +144,11 @@ ln: inc cn
  cmp #LD_N
  bcc ll
  jsr fend
+ lda #255
+ sta bp
+ jsr draw
+ jsr shine
+ jsr pback
 good: lda #$0b
  sta $d011
  clc
@@ -137,6 +158,11 @@ lno: lda #1
 lwr: lda #2
 lerr: sta err
  jsr fend
+ jsr pback
+ lda #$c8
+ sta $d016
+ lda #$15
+ sta $d018
  lda #$1b
  sta $d011
  sec
@@ -344,6 +370,9 @@ kirq: lda $af
  sbc #$40
  cmp #$90
  bcs :+
+ cmp klast          ; nur bei neuer Seite zeichnen
+ beq :+
+ sta klast
  jsr bar
 : jmp $ea31
 ; ------------------------------------------------------------ open the fast loader
@@ -1013,86 +1042,314 @@ bar: sta bp
  bcc :+
  lda #255
 : sta bp
+; ------------------------------------------------------------ Ladebild: bp = Fortschritt 0-255
+; Der Falter fliegt in den Zeilen 20-22, hinter ihm bekommt jede Spalte ihre echten Farben
+PIC=$97f0          ; Bank $F0: Bitmap 8000, 40 Spalten zu 25 Schirm + 25 Farbe, 4 Falter zu 64
+MB=$2000+20*320
+draw: lda bp
+ lsr
+ sta bl
  lsr
  lsr
  lsr
- pha
- ldx #0
-b1: lda bp
- cmp #8
+ clc
+ adc bl            ; bp*9/16 = 0-143 Doppelpunkte
+ sta bl
+ lsr
+ lsr
+ pha               ; Zellspalte
+ clc
+ adc #4
+ ldx bp
+ cpx #255
+ bne :+
+ lda #40
+: cmp #41
  bcc :+
- sbc #8
+ lda #40
+: sta bc
+d1: lda lcol
+ cmp bc
+ bcs d2
  sta bp
- lda #8
- bne b2
-: ldy #0
- sty bp
-b2: tay
- lda blk,y
- sta $0400+14*40+4,x
- lda bcol,x
- sta $d800+14*40+4,x
+ jsr litcol
+ inc lcol
+ bne d1
+d2: ldx #0           ; alten Falter loeschen
+ lda mcol
+ jsr maddr
+: lda #0
+ jsr mput
  inx
- cpx #32
- bne b1
- ; --- twinkling stars, moon, moth
+ cpx #96
+ bne :-
+ ldx #95
+ lda #0
+: sta mbuf,x
+ dex
+ bpl :-
  inc flp
+ lda flp           ; Bild: 4 Fluegelstellungen
+ and #3
+ tax
+ lda mfr,x
+ sta bc            ; Zeiger ins Falterbild
+ lda flp           ; schwebt leicht auf und ab
+ lsr
+ and #3
+ tax
+ lda mbo,x
+ sta mrow
+ lda #21
+ sta mlin
+d3: ldy bc
+ lda mpic,y
+ sta mb
+ lda mpic+1,y
+ sta mb+1
+ lda mpic+2,y
+ sta mb+2
+ iny
+ iny
+ iny
+ sty bc
+ lda #0
+ sta mb+3
+ lda bl
+ and #3
+ beq d5
+ asl
+ tax
+d4: lsr mb
+ ror mb+1
+ ror mb+2
+ ror mb+3
+ dex
+ bne d4
+d5: lda mrow         ; Platz im Puffer: Reihe*32 + Zeile&7, dann +8
+ and #$f8
+ asl
+ asl
+ sta mt
+ lda mrow
+ and #7
+ ora mt
+ tay
+ lda mb
+ sta mbuf,y
+ lda mb+1
+ sta mbuf+8,y
+ lda mb+2
+ sta mbuf+16,y
+ lda mb+3
+ sta mbuf+24,y
+ inc mrow
+ dec mlin
+ bne d3
+ pla
+ sta mcol
+ jsr maddr
+ ldx #0
+: lda mbuf,x
+ jsr mput
+ inx
+ cpx #96
+ bne :-
+ ; Sterne funkeln
  lda flp
  and #7
  tay
- ldx #7
-: lda stl,x
- sta bc
- txa
- pha
- ldx bc
+ ldx #PICTW-1
+: lda twl,x
+ sta tw1+1
+ lda twh,x
+ clc
+ adc #$d8
+ sta tw1+2
  lda scol,y
- sta $d800+40,x
- sta $d800+18*40,x
- lda #$2e
- sta $0400+40,x
- sta $0400+18*40,x
+tw1: sta $d800
  iny
  tya
  and #7
  tay
- pla
- tax
  dex
  bpl :-
- pla
- tay               ; column of the bar end
- lda #$20
- sta $0400+12*40+2,y
- lda flp
- lsr
- ldx #0
-: lda moth,x
- bcc :+
- lda moth+3,x
-: sta $0400+12*40+3,y
- lda #7
- sta $d800+12*40+3,y
- iny
- inx
- txa
- eor #3            ; keeps the carry
- bne :--
  rts
+; Zieladresse der Falterzellen, Spalte A
+maddr: ldy #0
+ sty mt
+ asl
+ asl
+ rol mt
+ asl
+ rol mt
+ clc
+ adc #<MB
+ sta mp+1
+ lda mt
+ adc #>MB
+ sta mp+2
+ rts
+mput:                 ; Byte A an Platz X (0-95) des Falterfelds
+mp: sta MB
+ inc mp+1
+ bne :+
+ inc mp+2
+: cpx #31
+ beq mpn
+ cpx #63
+ beq mpn
+ rts
+mpn: lda mp+1       ; naechste Zellreihe: +320-32
+ clc
+ adc #<288
+ sta mp+1
+ lda mp+2
+ adc #>288
+ sta mp+2
+ rts
+; Spalte bp: echte Farben / abgedunkelt
+litcol: jsr getcol
+ jmp putcol
+dimcol: jsr getcol
+ ldx #49
+: lda cbuf,x
+ pha
+ and #15
+ tay
+ lda dimt,y
+ sta mt
+ pla
+ lsr
+ lsr
+ lsr
+ lsr
+ tay
+ lda dimt,y
+ asl
+ asl
+ asl
+ asl
+ ora mt
+ sta cbuf,x
+ dex
+ bpl :-
+putcol: lda bp
+ sta pc1+1
+ sta pc2+1
+ lda #$04
+ sta pc1+2
+ lda #$d8
+ sta pc2+2
+ ldx #0
+pc: lda cbuf,x
+pc1: sta $0400
+ lda cbuf+25,x
+pc2: sta $d800
+ lda pc1+1
+ clc
+ adc #40
+ sta pc1+1
+ sta pc2+1
+ bcc :+
+ inc pc1+2
+ inc pc2+2
+: inx
+ cpx #25
+ bne pc
+ rts
+getcol: lda #0         ; PIC+8000 + bp*50
+ sta mt
+ ldx bp
+ beq gc2
+gc1: clc
+ adc #50
+ bcc :+
+ inc mt
+: dex
+ bne gc1
+gc2: sta mb
+ lda mb
+ clc
+ adc #<(PIC+8000)
+ sta pco+2
+ lda mt
+ adc #>(PIC+8000)
+ sta pco+3
+ ldx #pco-pdt
+ ldy #$91
+; REU-Auftrag aus Tabelle, Y = Befehl
+pdma: sty mt
+ ldy #0
+: lda pdt,x
+ sta $df02,y
+ inx
+ iny
+ cpy #7
+ bne :-
+ lda #0
+ sta $df09
+ sta $df0a
+ ldy mt
+ sty $df01
+ rts
+pback: ldx #psv-pdt
+ ldy #$91
+ jmp pdma
+shine: ldx #60         ; kurz im vollen Licht stehen lassen
+s1: lda $d012
+ cmp #200
+ bne s1
+s2: lda $d012
+ cmp #201
+ beq s2
+ txa
+ pha
+ and #7
+ bne :+
+ lda #255
+ sta bp
+ jsr draw
+: pla
+ tax
+ dex
+ bne s1
+ rts
+pdt:
+psv: .word $2000,$4000
+ .byte $f1
+ .word $2000
+ppi: .word $2000,PIC
+ .byte $f0
+ .word 8000
+pmo: .word mpic,PIC+10000
+ .byte $f0
+ .word 256
+pco: .word cbuf,0
+ .byte $f0
+ .word 50
+mfr: .byte 0,64,128,192
+mbo: .byte 1,2,3,2
+dimt: .byte 0,11,9,6,6,9,0,8,9,0,2,0,11,11,6,11
+klast: .byte 0
+lcol: .byte 0
+mcol: .byte 0
+mrow: .byte 0
+mlin: .byte 0
+mt: .byte 0
+mb: .res 4
+cbuf: .res 50
+mbuf: .res 96
+mpic: .res 256
+.include "loadpic.inc"
+ PICTAB
 ; ------------------------------------------------------------ data
-blk: .byte $20,$65,$74,$75,$61,$f6,$ea,$e7,$a0
-bcol: .byte 6,6,6,6,6,4,4,4,4,4,14,14,14,14,14,14,3,3,3,3,3,3,13,13,13,13,7,7,7,1,1,1
 scol: .byte 0,11,12,15,1,15,12,11
-stl: .byte 2,7,13,18,22,28,33,37
-moth: .byte $4d,$51,$4e, $4e,$51,$4d
 gcr: .byte $0a,$0b,$12,$13,$0e,$0f,$16,$17,$09,$19,$1a,$1b,$0d,$1d,$1e,$15
 ubit: .byte $80,$20,$40,$10,$08,$02,$04,$01   ; line position of bit 0..7
 sig: .byte $20,$10,$f5,$4c,$56,$f5
 bitt: .byte 1,2,4,8
 fnam: .byte "NFDATA1",$a0
-txt: .byte $93,$8e,$08,$0d,$0d,$0d,$0d,$0d,$0d,$9e
- .byte "          N A C H T F A L T E R",$0d,$0d,$9a
- .byte "          LAEDT DIE NACHT ...",0
  LDTABLES          ; tl0 tl1 ts0 ts1 ta0 ta1 ta2 (4 bytes each), tp
 dev: .res 1
 err: .res 1

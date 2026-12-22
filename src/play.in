@@ -401,12 +401,25 @@ hudstat: TXT 0,1,hS1
  TXT 1,1,hS3
  TXT 1,16,hS4
 hudhi: AT 0,31
+ lda score          ; laufende Punkte schon besser?
+ cmp svHi
+ lda score+1
+ sbc svHi+1
+ lda score+2
+ sbc svHi+2
+ lda #0
+ rol
+ sta t5
  ldx #2
-: lda hisc,x
- jsr hex
+: lda svHi,x
+ ldy t5
+ beq :+
+ lda score,x
+: jsr hex
  dex
- bpl :-
- rts
+ bpl :--
+ lda #0
+ jmp dig
 hex: pha
  lsr
  lsr
@@ -467,7 +480,8 @@ hu0: AT 0,8
  dex
  bpl :-
  lda #0
- jmp dig
+ jsr dig
+ jmp hudhi
 hu1: AT 1,7           ; Licht 0-32
  lda light
  ldx #8
@@ -576,7 +590,7 @@ newstage: jsr off
  sta evOn
  sta secs
  sta secF
- ldx #7
+ ldx #pwE-pwZ-1
 : sta pwZ,x
  dex
  bpl :-
@@ -585,6 +599,14 @@ newstage: jsr off
  lda lvl+9
  sta limit
  lda stage
+ jsr loadst
+ lda #8            ; Zusatzmodul und Sprites der Welt
+ jsr loadst
+ ldx #6
+ jsr unpk
+ lda stage
+ clc
+ adc #9
  jsr loadst
  lda stage
  jsr colset
@@ -610,7 +632,6 @@ newstage: jsr off
  lda #0
  sta wCnt
  sta wDone
- lda #1
  sta wPass
  lda #30
  sta wPau
@@ -690,10 +711,16 @@ gl2: inc frm
 : lda #0
  sta eF
  jsr scroll
- jsr event
+ lda fin
+ bne :+
+ jsr xevent
+:
  jsr player
  jsr echo
- jsr spawner
+ lda fin
+ bne :+
+ jsr xspawn
+:
  jsr objs
  jsr power
  lda bOn
@@ -703,7 +730,7 @@ gl2: inc frm
  lda frm
  lsr
  bcs :+
-glb: jsr boss
+glb: jsr xboss
 : lda fin
  beq :+
  jsr finlog
@@ -754,143 +781,16 @@ glb: jsr boss
  lda #0
  sta state
  jmp gloop
-event: lda secF        ; Sekundenuhr
+orbtim: lda lvl+4         ; Zeitlevel: Lichtkugeln geben Sekunden
+ cmp #5
+ bne orbt9
+ lda limit
  clc
- adc #1
- cmp #50
- bcc :+
- lda #0
- inc secs
- ldx limit
- beq :+
- dec limit
- bne :+
- inc limit         ; Zeit abgelaufen
- ldx #0
- stx light
- jsr ouch
- lda #0
-: sta secF
- lda #0
- sta evOn
- lda lvl+4
- beq ev9
- lda secs
- sec
- sbc lvl+5
- bcc ev9
- ldx lvl+6
- beq :+
- cmp lvl+6
- bcs ev9
-: lda lvl+4
- sta evOn
- cmp #2
- beq evst
- cmp #4
- beq evth
- cmp #7
- beq evgu
-ev9: rts
-evst: lda frm        ; Sturm
- and #3
- bne ev9
- lda oX
- cmp #18
- bcc :+
- dec oX
-: jsr random
- cmp #2
- bcs ev9
- lda #22
- sta flash
- lda #12
- jmp sfx2
-evth: lda frmH
- lsr
- lda frm
- bne ev9
- ldx #19
-: lda oT,x
- beq :+
- dex
- cpx #9
- bne :-
- rts
-: jsr random
- and #127
- clc
- adc #80
- sta wYs
- lda #6
- jmp mkfoe
-evgu: lda frm
- cmp #50
- bcs ev9
- jsr scroll
- ldx #19
-: lda oT,x
- cmp #10
- bcc :+
- lda oX,x
- cmp #3
- bcc :+
- dec oX,x
-: dex
- cpx #9
- bne :--
- rts
+ adc lvl+7
+ sta limit
+orbt9: rts
 sfx2: ldx #128
  jmp au_sfx
-; Gegner Typ A in Platz X, Hoehe wYs
-wYs: .byte 0
-orbat: ldy #29
-: lda oT,y
- beq :+
- dey
- cpy #26
- bne :-
- rts
-: lda #5
- sta oT,y
- lda #178
- sta oX,y
- lda wYs
- sta oY,y
- lda #0
- sta oV,y
- sta oVl,y
- sta oA,y
- sta oUl,y
- lda #$ff
- sta oU,y
- rts
-mkfoe: tay
- clc
- adc #10
- sta oT,x
- lda #178
- sta oX,x
- lda wYs
- sta oY,x
- lda #0
- sta oA,x
- sta oXl,x
- sta oYl,x
- sta oV,x
- sta oVl,x
- sta oF,x
- lda eHp,y
- clc
- adc lvl+11
- sta oH,x
- lda eCo,y
- sta oC,x
- lda eUl,y
- sta oUl,x
- lda eUh,y
- sta oU,x
- rts
 ; ---- Endkampf: Overlay mit eigener Zeichenroutine
 finini: jsr off
  IDXSEL 6
@@ -921,7 +821,7 @@ finlog: jsr $8006
  sta state
  lda #30
  sta dead
-: ldx #9             ; Schuesse gegen das Auge
+: ldx #NOBJ-1        ; Schuesse gegen das Auge
 : lda oT,x
  cmp #2
  bne :+
@@ -937,7 +837,7 @@ finlog: jsr $8006
  lda #1
  jsr sfx
  ldx k0
-: dex
+: jsr nxsh
  bne :--
  lda inv
  ora dead
@@ -1022,12 +922,23 @@ player: lda inv
  sta eF
  lda #0
  jsr sfx
- lda light
+ lda pwF           ; Mehrfachfeuer
+ beq :+
+ lda #2
+ ldy #8
+ jsr shot
+ lda #$fe
+ ldy #248
+ jsr shot
+: lda light
  lsr
  lsr
  lsr
  tay
  lda ratT,y
+ ldx pwF
+ beq *+4
+ lda #5
  sta rate
  cpy #1
  beq pl2
@@ -1068,15 +979,29 @@ pl5: lda frm          ; Lichtstaub hinter dem Falter
  jmp nova
 plrr: rts
 ratT: .byte 9,9,10,8,7
+nxsh: dex               ; naechster Schussplatz: 41-30, dann 9-1
+ cpx #29
+ bne nxs1
+ ldx #9
+nxs1: txa
+ rts
 shot: sta t0
  sty t1
  ldx #9
-: lda oT,x
- beq :+
+sho1: lda oT,x
+ beq sho3
  dex
- bne :-
+ bne sho1
+ lda pwF
+ beq nxs1
+ ldx #NOBJ-1
+sho2: lda oT,x
+ beq sho3
+ dex
+ cpx #29
+ bne sho2
  rts
-: lda #2
+sho3: lda #2
  sta oT,x
  lda oX
  clc
@@ -1126,15 +1051,17 @@ nova: lda #14
  lda bOn
  beq :+
  lda #12
- jsr bosshit
+ jsr xbhit
 : lda #20
  sta inv
  rts
-objs: ldx #29
+objs: ldx #NOBJ-1
 ob1: lda oT,x
  beq ob8
  cpx #10
  bcc obg
+ cpx #30
+ bcs obg
  cmp #6
  beq obg
  lda pwT          ; Zeitlupe
@@ -1189,7 +1116,7 @@ ob8: dex
  bpl ob1
  rts
 callsp: jmp (sp0)
-obT: .word o_r,o_r,o_shot,o_boom,o_r,o_orb,o_pow,o_r,o_r,o_r,o_gnat,o_bat,o_wasp,o_wisp,o_beet,o_glow,o_thief,o_eyeb
+obT: .word o_r,o_r,o_shot,o_boom,o_r,o_orb,o_pow,o_r,o_r,o_r,o_gnat,o_bat,o_wasp,o_wisp,o_beet,o_glow,o_thief,o_eyeb,xobj,xobj,xobj,xobj,xobj,xobj
 o_r: rts
 o_boom: lda oA,x
  lsr
@@ -1218,6 +1145,8 @@ o_shot: lda pwZ         ; Zielsucher
 os1: lda oT,y
  cmp #10
  bcc os2
+ cmp #22
+ beq os2
  lda oX,y
  cmp #172
  bcs os2
@@ -1278,8 +1207,8 @@ powset: lda #6
  lda pwO,y
  sta pwK
  rts
-pwO: .byte 5,0,3,1,4,2,0,1      ; Reihenfolge der Extras
-pwL: .byte 58,36,52,51,34,44    ; Z D T S B L
+pwO: .byte 6,3,0,4,1,5,3,2      ; Reihenfolge der Extras
+pwL: .byte 58,36,52,45,51,34,44    ; Z D T M S B L
 o_pow: ldy #20           ; Kapsel mit Buchstabe nach $7F40 zeichnen
  stx k0
  ldx #60
@@ -1338,7 +1267,11 @@ o_pow: ldy #20           ; Kapsel mit Buchstabe nach $7F40 zeichnen
  asl
  jsr sinvy
  jmp o_orb
-pwkill: dec pwC          ; jeder achte Abschuss laesst eine Kapsel fallen
+pwkill: lda oT,x         ; Sporen platzen
+ cmp #20
+ bne *+5
+ jsr xspor
+ dec pwC          ; jeder achte Abschuss laesst eine Kapsel fallen
  bne :+
  lda #8
  sta pwC
@@ -1369,7 +1302,7 @@ powget: ldx #0
  lda #70
  sta msgT
  ldy pwK
- cpy #3
+ cpy #4
  bcs :+
  lda #250
  sta pwZ,y
@@ -1382,7 +1315,7 @@ pg9: rts
  lda #3
  sta pwS
  rts
-: cpy #4
+: cpy #5
  bne :+
  lda light
  pha
@@ -1400,7 +1333,7 @@ pg9: rts
 power: lda frm          ; Uhren
  and #3
  bne pw3
- ldx #2
+ ldx #3
 pw1: lda pwZ,x
  beq pw2
  dec pwZ,x
@@ -1586,121 +1519,7 @@ boom: stx t6
 @BOOM@
 @ORB@
 @HURT@
-;        Muecke Fled Wespe Irrl Kaefer Gluehw Dieb Auge
-eSc: .byte $01,$02,$03,$04,$08,$05,$06,$05
-eHp: .byte 1,2,2,4,8,1,3,3
-eCo: .byte 3,4,8,14,5,13,10,2
-eUl: .byte $c0,$20,$00,$80,$90,$00,$40,$60
-eUh: .byte $fe,$ff,$ff,$ff,$ff,$ff,$ff,$ff
-@SPAWN@
-bossini: lda #6
- jsr song
- lda #1
- sta bOn
- lda #0
- sta bAg
- sta bFl
- lda #200
- sta bX
- lda #130
- sta bY
- ldx stage
- lda bHps,x
- ldy loopN
- beq :+
- lda #120
-: sta bHP
- lda #12
- jsr sfx
- lda stage
- asl
- tax
- lda bnT,x
- sta sp2
- lda bnT+1,x
- sta sp2+1
- jmp setmsg
-bHps: .byte 70,86,104,120
-bCo: .byte 10,14,13,4
-bPt: .byte P_SPID,P_KBAT,P_OWL,P_DARK
-@BOSS@
-bdraw: ldx stage
- lda bAg
- lsr
- lsr
- lsr
- and #3
- cmp #3
- bne :+
- lda #1
-: sta t0
- asl
- adc t0
- asl
- adc bPt,x
- sta bPtr
- lda bFl
- beq :+
- dec bFl
-: rts
-@BHIT@
-bdie: lda bAg
- and #3
- bne :+
- lda #11
- jsr sfx
- jsr random
- and #31
- clc
- adc bX
- sec
- sbc #22
- sta px
- jsr random
- and #31
- clc
- adc bY
- sec
- sbc #56
- sta py
- lda #14
- jsr spray
-: lda bAg
- and #7
- bne bd5
- ldx #19
-bd3: lda oT,x
- beq bd4
- dex
- cpx #9
- bne bd3
- beq bd5
-bd4: jsr random
- and #31
- clc
- adc bX
- sec
- sbc #20
- sta oX,x
- jsr random
- and #31
- clc
- adc bY
- sec
- sbc #18
- sta oY,x
- lda #7
- sta oC,x
- jsr boom
-bd5: lda bAg
- cmp #90
- bcs :+
- and #2
- sta bFl
- jmp bdraw
-: lda #0
- sta bOn
- rts
+eSc: .byte $01,$02,$03,$04,$08,$05,$06,$05,$06,$08,$05,$09,$00,$03
 @HITS@
 ouch: lda pwS
  beq :+

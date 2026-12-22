@@ -2,9 +2,9 @@
 """Leveldaten -> levels.bin (21 Plaetze zu 256 Bytes: 0-19 Level, 20 Endkampf), levels.inc, names.inc"""
 import os
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
-GNAT,BAT,WASP,WISP,BEET,GLOW,THIEF,EYEB=range(8)
+GNAT,BAT,WASP,WISP,BEET,GLOW,THIEF,EYEB,SPIN,DRAG,SPOR,MORT,DORN,FELS=range(14)
 NONE,DARK,STORM,SWARM,THIEVES,TIME,DREAM,GUST=range(8)
-BOSS,FBONUS,FTIME,FFINAL,FMIRROR=1,2,4,8,16
+BOSS,FBONUS,FTIME,FFINAL,FMIRROR,FMINI=1,2,4,8,16,32
 WORLDS=["DAEMMERWALD","FROSTGIPFEL","GIFTSUMPF","LETZTE GLUT"]
 L=[]
 def lv(name,waves,world=None,ev=(NONE,0,0,0),speed=16,pal=0,limit=0,light=8,hp=0,fire=16,flags=0,song=None):
@@ -92,7 +92,38 @@ lv("SCHLUND DER SCHATTEN",[ # Boss Umbra: alles, immer dichter, immer dunkler
 # ================= 21: Endkampf
 lv("DER ZERBROCHENE MOND",[ # kurzer Anflug durch die Scherben, dann gehoert die Buehne dem Endboss
  (GLOW,6,14,100,16,50),(GNAT,12,6,86,10,20),(BEET,2,16,96,90,60),(EYEB,4,12,90,34,60),(GLOW,4,14,190,-28,80)],world=3,pal=3,speed=24,light=32,fire=11,flags=BOSS|FFINAL)
-XF=[1.25,.875,1.25,.5,.4375,1.0,.75,.625]
+XF=[1.25,.875,1.25,.5,.4375,1.0,.75,.625,.75,1.4,.5,1.25,1.25,1.0]
+# ================= neue Gegner und Hindernisse: Level -> (Platz in der Liste, Welle). Saeulen: Anzahl Stuecke, Abstand 1
+def boden(n,p=60): return (DORN,n,1,220,-20,p)
+def decke(n,p=60): return (DORN,n,1,80,20,p)
+ADD={0:[(9,(SPIN,1,10,120,0,80))],
+ 1:[(3,(SPIN,2,50,110,40,80)),(8,boden(2)),(13,(SPIN,2,40,120,30,60))],
+ 2:[(2,boden(3,30)),(3,decke(3,60)),(7,(SPIN,2,40,110,40,80)),(11,boden(4,60))],
+ 3:[(4,(SPIN,3,25,110,24,75)),(8,(FELS,2,50,80,0,60)),(12,boden(3,40))],
+ 4:[(3,(SPIN,3,30,110,24,70)),(7,boden(3,25)),(8,decke(3,60)),(12,(SPIN,3,20,130,0,70))],
+ 5:[(3,(FELS,3,30,80,0,80)),(7,(DRAG,1,10,130,0,90)),(10,decke(3,50))],
+ 6:[(5,(FELS,3,40,80,0,60)),(9,(DRAG,2,40,110,60,90)),(12,boden(4,50))],
+ 7:[(4,boden(2,2)),(5,decke(2,80)),(10,(DRAG,2,20,100,80,90)),(14,(FELS,4,24,80,0,60))],
+ 9:[(3,(DRAG,2,30,100,70,90)),(6,(FELS,4,20,80,0,60)),(9,boden(3,25)),(10,decke(3,60))],
+ 10:[(2,(SPOR,2,50,110,50,80)),(5,(MORT,1,10,214,0,80)),(9,boden(3,50)),(12,(MORT,2,50,214,0,80))],
+ 11:[(4,(SPOR,3,40,100,40,90)),(8,(MORT,2,60,214,0,70)),(11,decke(4,60))],
+ 12:[(3,(SPOR,3,36,100,40,90)),(7,boden(3,20)),(8,decke(3,60)),(11,(MORT,2,40,214,0,60))],
+ 13:[(6,(DRAG,2,20,110,60,40)),(12,(FELS,4,16,80,0,30)),(17,boden(3,30))],
+ 14:[(3,(SPOR,3,30,100,44,70)),(8,(MORT,3,40,214,0,70)),(12,boden(4,60))],
+ 15:[(3,(FELS,5,16,80,0,50)),(7,(DRAG,3,20,100,40,80)),(10,(MORT,2,40,214,0,50)),(13,boden(3,20)),(14,decke(3,50))],
+ 16:[(6,(FELS,4,14,80,0,20)),(12,(SPIN,5,14,120,10,20))],
+ 17:[(4,(SPOR,4,26,90,36,60)),(8,(DRAG,3,16,100,44,70)),(12,boden(4,40)),(14,(SPIN,4,16,120,14,60))],
+ 18:[(4,boden(3,2)),(5,decke(3,80)),(10,(DRAG,2,12,90,100,80)),(15,(MORT,2,30,214,0,20)),(16,(FELS,4,20,80,0,70))],
+ 19:[(4,(DRAG,3,16,100,40,60)),(7,(MORT,3,30,214,0,60)),(10,(SPOR,4,20,90,36,60)),(13,(FELS,5,14,80,0,50)),(16,boden(3,20)),(17,decke(3,50))],
+ 20:[(3,(DRAG,3,16,100,40,60)),(5,(FELS,5,14,80,0,50))]}
+MINI={1,3,5,7,11,12,15,18}
+HP={10:1,11:1,12:1,13:0,14:1,15:1,16:0,17:1,18:1,19:2}
+# Laenge in Sekunden (Byte 15): danach endet das Level bzw. kommt der Boss; reichen die Wellen nicht, kommen sie gespiegelt wieder
+LEN=[60,66,72,78,84, 88,92,96,66,104, 108,112,116,68,124, 128,132,138,144,150, 40]
+for i,a in ADD.items():
+    for k,(pos,w) in enumerate(a): L[i]['w'].insert(pos,w)
+for i in MINI: L[i]['flags']|=FMINI
+for i,h in HP.items(): L[i]['hp']=h
 def sim(w,surv=.55):
     """laeuft wie spawner in play.in; Gegner leben surv ihres Weges (10 Plaetze)"""
     t=0;live=[];mx=0;stall=0
@@ -111,12 +142,12 @@ def reprise(w,goal,mir):
     'zweiter Teil: die Wellen kehren gespiegelt, dichter und mit kleinen Zugaben wieder, bis die Zeit fast reicht'
     v=list(w)
     for k,(ty,n,iv,y,dy,p) in enumerate(w[1:]):
-        if len(v)>=33 or sim(v)[0]>=goal*.9: break
+        if len(v)>=32 or sim(v)[0]>=goal*.9: break
         if mir: y=294-y;dy=-dy
-        y=max(80,min(220,y));m=n+(1 if ty not in(GLOW,BEET) else 0)
+        y=max(80,min(220,y));m=n+(1 if ty not in(GLOW,BEET,DORN,MORT) else 0)
         if not 80<=y+(m-1)*dy<=220: m=n
         while not 80<=y+(m-1)*dy<=220: dy=int(dy*.9)
-        v.append((ty,m,max(4,iv*4//5),y,dy,p))
+        v.append((ty,m,iv if ty==DORN else max(4,iv*4//5),y,dy,p))
     return v
 def tune(w,goal):
     'streckt die langen Pausen (>=30), bis die Zielzeit erreicht ist; der Rhythmus der kurzen bleibt'
@@ -135,7 +166,7 @@ def build():
             assert 0<n<128 and 0<iv<256 and 0<p<256 and -128<=dy<128
         g=sum(w[1] for w in l['w'] if w[0]==GLOW);dur,mx,st=sim(l['w'])
         nm=l['name'];assert len(nm)<=24
-        h=bytes([l['world'],l['song'] or l['world']+2,l['speed'],l['flags'],*l['ev'],l['pal'],l['limit'],l['light'],l['hp'],l['fire'],(g*3+3)//4,len(l['w']),56])
+        h=bytes([l['world'],l['song'] or l['world']+2,l['speed'],l['flags'],*l['ev'],l['pal'],l['limit'],l['light'],l['hp'],l['fire'],(g*3+3)//4,len(l['w']),LEN[i]])
         w=b''.join(bytes([a,b,c,d,e&255,f]) for a,b,c,d,e,f in l['w'])+b'\xff'
         d=h+nm.center(40).encode()+w;assert len(d)<=256,(nm,len(d))
         assert i==20 or 60<=dur<=100,(nm,dur)
@@ -144,7 +175,7 @@ def build():
     open('levels.bin','wb').write(out)
     c='; erzeugt von levels.py\nLV_COUNT=20\nLV_FINAL=20\nLV_SIZE=256\n'
     for i,n in enumerate('WORLD SONG SPEED FLAGS EVENT EVSTART EVLEN EVPAR PAL LIMIT LIGHT HP FIRE ORBS WAVES WOFS'.split()): c+=f'LV_{n}={i}\n'
-    c+='LV_NAME=16\nLV_WAVE=56\nLF_BOSS=1\nLF_BONUS=2\nLF_TIME=4\nLF_FINAL=8\n'
+    c+='LV_NAME=16\nLV_WAVE=56\nLF_BOSS=1\nLF_BONUS=2\nLF_TIME=4\nLF_FINAL=8\nLF_MINI=32\n'
     for i,n in enumerate('NONE DARK STORM SWARM THIEVES TIME DREAM GUST'.split()): c+=f'EV_{n}={i}\n'
     open('levels.inc','w').write(c)
     s='; erzeugt von levels.py: Namen fuer die Karte\nlnL: .byte '+','.join(f'<ln{i}' for i in range(21))+'\nlnH: .byte '+','.join(f'>ln{i}' for i in range(21))+'\n'

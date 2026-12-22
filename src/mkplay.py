@@ -45,9 +45,15 @@ P['SPAWN']=P['SPAWN'][:i]+""": lda wY
 P['HURT']=P['HURT'].replace("hu6: jsr boom","hu6: jsr pwkill\n jsr boom");assert 'pwkill' in P['HURT']
 P['BOSS']=g("boss: inc bAg","bdraw: ; 6 Teile").replace(" inc bAh\n"," nop\n")
 P['BHIT']=g("bosshit: sta t2","bdie: ; Boss")
+P['BHIT']=P['BHIT'].replace(' sta bHP\n lda #2\n sta state\n',' sta bHP\n lda bM\n cmp #1\n bne bh8\n jmp mdie\nbh8: lda #2\n sta state\n');assert 'mdie' in P['BHIT']
 P['HITS']=(lambda h:h.replace(' lda #3\n jsr sfx\n',' inc orbC\n lda #3\n jsr sfx\n',1))(g("hits: ldx #9","ouch: lda #1"))
+P['HITS']=P['HITS'].replace("hits: ldx #9 ","hits: ldx #NOBJ-1 ").replace("hi1n: dex\n bne hi1\n","hi1n: jsr nxsh\n bne hi1\n").replace("jsr bosshit","jsr xbhit").replace(" inc orbC\n"," inc orbC\n jsr orbtim\n",1);assert 'nxsh' in P['HITS'] and 'orbtim' in P['HITS'] and 'NOBJ-1' in P['HITS']
+P['HURT']=P['HURT'].replace("hurt: lda oH,x","hurt: lda oT,x\n cmp #22          ; Hindernis haelt alles aus\n bne hur1\n lda #1\n jmp sfx\nhur1: lda oH,x",1);assert 'hur1' in P['HURT']
 P['HITS']=P['HITS'].replace(" cmp #5\n beq hiorb\n"," cmp #5\n beq hiorb\n cmp #6\n beq hipow\n").replace("hiorb: lda #0","hipow: lda #0\n sta oT,x\n txa\n pha\n jsr powget\n pla\n tax\n jmp hi7\nhiorb: lda #0",1);assert 'hipow: ' in P['HITS']
 s=open('play.in').read()
 for k,v in P.items(): s=s.replace('@'+k+'@',v)
 s=s.replace("lda #37\n","lda #37\n")
 open('play.s','w').write(s)
+e=open('ext.in').read()
+for k,v in P.items(): e=e.replace('@'+k+'@',v)
+open('ext.s','w').write(e)

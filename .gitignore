@@ -8,6 +8,7 @@ src/*.bin
 src/*.pkl
 src/main.prg
 src/play.s
+src/ext.s
 src/aud.s
 src/ptab.inc
 src/aulab.inc

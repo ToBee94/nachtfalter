@@ -5,11 +5,12 @@ Ein kleiner Nachtfalter sucht die Scherben des zerbrochenen Mondes.
 
 ## Was drinsteckt
 
-- 20 Level in vier Welten, Oberweltkarte, vier Bosse und ein großes Finale
+- 20 Level in vier Welten, die immer länger werden, Oberweltkarte, vier Bosse und ein großes Finale
+- 14 Gegner- und Hindernistypen, vier Minibosse in acht Leveln
 - **Zeit zurückdrehen**: Der Spielzustand liegt Bild für Bild im REU
 - **Zeit-Echo**: Das frühere Ich kämpft neben dir mit
 - Echtzeit-Beleuchtung, Parallaxe im Multicolour-Bitmap, Sprite-Multiplexer, Partikel
-- Sechs Powerups, zehn Musikstücke in Stereo, Spielstand auf Diskette oder als Code
+- Sieben Powerups, zehn Musikstücke in Stereo, Spielstand auf Diskette oder als Code
 
 ## Starten
 
@@ -47,6 +48,7 @@ Etwa jeder achte Abschuss lässt eine Kapsel fallen. In Bosskämpfen fliegt Nach
 | Z | Zielsucher: Schüsse lenken nach, etwa 20 s |
 | D | Zwei Drohnen schießen mit, etwa 20 s |
 | T | Zeitlupe für alle Gegner, etwa 20 s |
+| M | Salvenfeuer: zwei Schüsse mehr und höhere Feuerrate, etwa 20 s |
 | S | Lichtschild: hält drei Treffer aus |
 | B | Lichtblitz: räumt den Bildschirm |
 | L | Extraleben und volle Zeitleiste |
@@ -74,6 +76,7 @@ Sie sind urheberrechtlich geschützt und deshalb nicht enthalten. Die Tests prü
 | Ordner | Inhalt |
 |---|---|
 | `src/` | Engine (`main.s`), Spiellogik (`play.in`), Intro, Packer, Build |
+| `src/ext.in` | Zusatzmodul: Wellen, Gegner, Minibosse, Bosse |
 | `world/` | Oberweltkarte, Level, Spielstand |
 | `boss/` | Endkampf |
 | `audio/` | Musik und Effekte, Quellen in `audio/work/` |
@@ -82,7 +85,7 @@ Sie sind urheberrechtlich geschützt und deshalb nicht enthalten. Die Tests prü
 | `emu/` | Ultimate-64-Emulator für die Tests |
 | `docs/` | Technische Beschreibung |
 
-`src/play.s` wird aus `play.in` und Teilen von `old_game.s` erzeugt (`mkplay.py`), also immer `play.in` ändern.
+`src/play.s` wird aus `play.in` und Teilen von `old_game.s` erzeugt (`mkplay.py`), also immer `play.in` ändern. Dasselbe gilt für `ext.s` und `ext.in`.
 
 ## Bekannte Grenzen
 

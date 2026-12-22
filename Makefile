@@ -22,7 +22,7 @@ audio:
 levels:
 	cd world && $(PY) levels.py
 gfx:
-	cd gfx && $(PY) gfx.py
+	cd gfx && $(PY) gfx.py && $(PY) spr2.py
 
 # braucht C64-ROMs, siehe emu/README.md
 test: emu/u64

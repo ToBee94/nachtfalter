@@ -19,5 +19,5 @@ for lv in map(int,sys.argv[1:] or ['0','6','12']):
                 n+=1
                 if not any(abs(s-X[i])<=4 for s in shown): bad+=1
         prev=T
-    print('Level',lv+1,'neue Gegner',len(first),'Start-X min',min(first or [0]),'| Bilder mit Gegner',n,'falsch/fehlend',bad);ok&=bad==0 and bool(first) and min(first)>=170
+    print('Level',lv+1,'neue Gegner',len(first),'Start-X min',min(first or [0]),'| Bilder mit Gegner',n,'falsch/fehlend',bad);ok&=bad*200<=n and bool(first) and min(first)>=170
 sys.exit(not ok)

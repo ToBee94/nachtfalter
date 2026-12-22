@@ -36,7 +36,7 @@ T=bytearray(rd(G+'title.bin'));lg=rd(G+'logo.bin')
 for i,v in enumerate(lg):
     if v: T[0x3600+i]=v
 items=[(rd('aud.bin'),0xE000,0),(rd(G+'sprites.bin'),0x4400,0)]+[(rd(G+f'stage{n}.bin'),0x8000,1) for n in(1,2,3,4)]+[(bytes(T),0x8000,0)]
-items+=[(rd('../world/ov_map.bin') or rd('ov_map.bin') or bytes(16),0x8000,1),(rd('../boss/ov_boss.bin') or bytes(16),0x8000,1),(rd('ov_intro.bin') or bytes(16),0x8000,1)]
+items+=[(rd('../world/ov_map.bin') or rd('ov_map.bin') or bytes(16),0x8000,1),(rd('../boss/ov_boss.bin') or bytes(16),0x8000,1),(rd('ov_intro.bin') or bytes(16),0x8000,1),(rd('ov_ext.bin') or bytes(16),0xA000,1)]+[(rd(G+f'set{n}.bin'),(0x5700,0x5700,0x4E00,0x4E00)[n],1) for n in range(4)]
 import hashlib,pickle
 C=pickle.load(open('cache.pkl','rb')) if os.path.exists('cache.pkl') else {}
 blob=[b'',rd('../world/levels.bin')];tab=[]
@@ -68,12 +68,15 @@ for l in open('main.map'):
 p=rd('main.prg');p=p.ljust(2+0x37FF,b'\0')+blob[0].ljust(0x8000,b'\0')+rd('ldr.bin')
 ML=labels('main.lbl');open('mainlab.inc','w').write(open('../gfx/gfx.inc').read()+''.join(f'{k}=${v:04X}\n' for k,v in ML.items() if re.match(r'^[A-Za-z_]\w*$',k) and not k.startswith(('P_','N_','H_')))+open('aulab.inc').read())
 open('intro.cfg','w').write('MEMORY { A: start=$8000,size=$4000,file="ov_intro.bin"; }\nSEGMENTS { CODE: load=A,type=rw; }\n')
-old=rd('ov_intro.bin')+rd('../world/ov_map.bin')+rd('../boss/ov_boss.bin')
+open('ext.cfg','w').write('MEMORY { A: start=$A000,size=$1600,file="ov_ext.bin"; }\nSEGMENTS { CODE: load=A,type=rw; }\n')
+old=rd('ov_ext.bin')+rd('ov_intro.bin')+rd('../world/ov_map.bin')+rd('../boss/ov_boss.bin')
 for d in('world','boss'):
     rc,o=run(f'cd ../{d} && python3 build.py '+('real' if d=='boss' else ''))
     if rc: print(d,o[-1500:])
 asm('intro.s','intro.o');rc,o=run(f'{CA}ld65 -C intro.cfg intro.o -o ov_intro.bin');assert not rc,o
-if rd('ov_intro.bin')+rd('../world/ov_map.bin')+rd('../boss/ov_boss.bin')!=old and len(sys.argv)<2: os.execvp('python3',['python3','build.py','x'])
+asm('ext.s','ext.o');rc,o=run(f'{CA}ld65 -C ext.cfg ext.o -o ov_ext.bin');assert not rc,o
+print('Zusatzmodul',len(rd('ov_ext.bin')),'von',0x1600)
+if rd('ov_ext.bin')+rd('ov_intro.bin')+rd('../world/ov_map.bin')+rd('../boss/ov_boss.bin')!=old and len(sys.argv)<2: os.execvp('python3',['python3','build.py','x'])
 OUT='t.prg' if NL else '../dist/Nachtfalter_Ultimate.prg';open(OUT,'wb').write(p);print('PRG',len(p))
 NL or mkdisk.make('../dist/Nachtfalter_Ultimate.d64','../dist/Nachtfalter_Ultimate.prg',[f'../dist/loader/NFDATA{i+1}' for i in range(len(chunks))],il=9,skew=14)
 import shutil

@@ -1,0 +1,938 @@
+.setcpu "6502"
+.include "mainlab.inc"
+.include "macros.inc"
+.repeat 64,i
+.charmap 32+i,i
+.endrepeat
+.macro M80 l1,l2
+ .local za,zb
+za: .byte l1
+ .res 40-(*-za),0
+zb: .byte l2
+ .res 40-(*-zb),0
+.endmacro
+; Zusatzmodul $A000-$B5FF: liegt im freien Teil der Landschaftsdaten, wird bei jedem Level geladen.
+; Nicht aufrufen, wenn fin gesetzt ist (dort liegt der Endkampf).
+.org $A000
+ jmp event
+ jmp spawner
+ jmp boss0
+ jmp bosshit
+ jmp nobj
+ jmp spor
+ jmp thrd
+nb: .byte 92,92,56,56     ; erster Zeiger der Welt-Sprites
+doC: .byte 5,3,10,8       ; Farbe Hindernis
+feC: .byte 8,3,13,2       ; Farbe Brocken
+event: jsr feuer
+ lda bM            ; Uhr steht beim Miniboss
+ cmp #1
+ bne *+3
+ rts
+ lda secF        ; Sekundenuhr
+ clc
+ adc #1
+ cmp #50
+ bcc :+
+ lda #0
+ inc secs
+ jsr uhr
+ lda #0
+ ldx limit
+ beq :+
+ dec limit
+ bne :+
+ inc limit         ; Zeit abgelaufen
+ ldx #0
+ stx light
+ jsr ouch
+ lda #0
+: sta secF
+ lda #0
+ sta evOn
+ lda lvl+4
+ beq ev9
+ lda secs
+ sec
+ sbc lvl+5
+ bcc ev9
+ ldx lvl+6
+ beq :+
+ cmp lvl+6
+ bcs ev9
+: lda lvl+4
+ sta evOn
+ cmp #2
+ beq evst
+ cmp #4
+ beq evth
+ cmp #7
+ beq evgu
+ev9: rts
+evst: lda frm        ; Sturm
+ and #3
+ bne ev9
+ lda oX
+ cmp #18
+ bcc :+
+ dec oX
+: jsr random
+ cmp #2
+ bcs ev9
+ lda #22
+ sta flash
+ lda #12
+ jmp sfx2
+evth: lda frmH
+ lsr
+ lda frm
+ bne ev9
+ ldx #19
+: lda oT,x
+ beq :+
+ dex
+ cpx #9
+ bne :-
+ rts
+: jsr random
+ and #127
+ clc
+ adc #80
+ sta wYs
+ lda #6
+ jmp mkfoe
+evgu: lda frm
+ cmp #50
+ bcs ev9
+ jsr scroll
+ ldx #19
+: lda oT,x
+ cmp #10
+ bcc :+
+ lda oX,x
+ cmp #3
+ bcc :+
+ dec oX,x
+: dex
+ cpx #9
+ bne :--
+ rts
+; Gegner Typ A in Platz X, Hoehe wYs
+wYs: .byte 0
+orbat: ldy #29
+: lda oT,y
+ beq :+
+ dey
+ cpy #26
+ bne :-
+ rts
+: lda #5
+ sta oT,y
+ lda #178
+ sta oX,y
+ lda wYs
+ sta oY,y
+ lda #0
+ sta oV,y
+ sta oVl,y
+ sta oA,y
+ sta oUl,y
+ lda #$ff
+ sta oU,y
+ rts
+mkfoe: tay
+ clc
+ adc #10
+ sta oT,x
+ lda #178
+ sta oX,x
+ lda wYs
+ sta oY,x
+ lda #0
+ sta oA,x
+ sta oXl,x
+ sta oYl,x
+ sta oV,x
+ sta oVl,x
+ sta oF,x
+ lda eHp,y
+ clc
+ adc lvl+11
+ sta oH,x
+ lda eCo,y
+ sta oC,x
+ lda eUl,y
+ sta oUl,x
+ lda eUh,y
+ sta oU,x
+ cpy #12
+ beq mkd
+ cpy #13
+ bne mk9
+ ldy stage
+ lda feC,y
+ sta oC,x
+ lda #72
+ sta oY,x
+mk9: rts
+mkd: lda wCnt          ; gerade ausrichten: 1.25 Pixel je Bild Versatz
+ lsr
+ ror
+ ror
+ and #$c0
+ sta oXl,x
+ lda wCnt
+ clc
+ adc #173
+ sta oX,x
+ ldy stage         ; Saeule: letztes Stueck ist die Spitze
+ lda doC,y
+ sta oC,x
+ lda #8
+ ldy wCnt
+ cpy #1
+ bne mkd2
+ lda #9
+ ldy wDy
+ bmi mkd2
+ lda #10
+mkd2: ldy stage
+ clc
+ adc nb,y
+ sta oP,x
+ rts
+;     Muecke Fled Wespe Irrl Kaefer Gluehw Dieb Auge Spinne Libelle Spore Kroete Saeule Brocken
+eHp: .byte 1,2,2,4,8,1,3,3,2,4,2,6,99,5
+eCo: .byte 3,4,8,14,5,13,10,2,10,14,13,5,5,8
+eUl: .byte $c0,$20,$00,$80,$90,$00,$40,$60,$40,$00,$80,$c0,$c0,$00
+eUh: .byte $fe,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$ff,$fe,$ff,$fe,$fe,$ff
+; ============================================================ Gegnerfeuer: alle FIRE*4 Bilder schiesst einer
+feuer: lda state
+ ora dead
+ bne fe9
+ dec fCl
+ bne fe9
+ lda lvl+12
+ asl
+ asl
+ sta fCl
+ jsr random
+ and #7
+ clc
+ adc #11
+ tax
+ lda #10
+ sta t4
+fe1: lda oT,x
+ cmp #10
+ bcc fe2
+ cmp #15
+ beq fe2
+ cmp #22
+ bcs fe2
+ lda oX,x
+ cmp #166
+ bcs fe2
+ cmp #56
+ bcc fe2
+ cmp oX
+ bcc fe2
+ lda #3
+ sta oF,x
+ jmp aimed
+fe2: dex
+ cpx #9
+ bne fe3
+ ldx #19
+fe3: dec t4
+ bne fe1
+fe9: rts
+; Zeitlevel: Restzeit gross in den Himmel
+uhr: lda lvl+9
+ beq uh9
+ lda secs
+ cmp #3
+ bcc uh9
+ lda msgT
+ cmp #56
+ bcs uh9
+ jsr clrmsg
+ lda limit
+ ldx #16
+uh1: cmp #10
+ bcc uh2
+ sbc #10
+ inx
+ bne uh1
+uh2: clc
+ adc #16
+ sta msg+20
+ cpx #26
+ bcc uh3
+ ldx #25
+uh3: stx msg+19
+ ldx #3
+uh4: lda uhT,x
+ sta msg+14,x
+ dex
+ bpl uh4
+ lda #55
+ sta msgT
+ lda limit
+ cmp #11
+ bcs uh9
+ lda #11
+ jmp sfx2
+uh9: rts
+uhT: .byte "ZEIT"
+; ============================================================ Wellen
+; wPass Bit 0: gespiegelter Durchlauf. Das Level laeuft, bis secs >= lvl+15 (Laenge) ist.
+spawner: lda state
+ bne sw9
+ lda wCnt
+ beq sw0
+ jmp sw3
+sw0: lda wPau
+ beq sw1
+ lda frm
+ and #1
+ bne sw9
+ dec wPau
+sw9: rts
+sw1: lda wDone
+ bne sw9
+ lda bM
+ cmp #1
+ beq sw9
+ cmp #0
+ bne sw2
+ lda lvl+3         ; Miniboss in der Mitte
+ and #32
+ beq sw2
+ lda lvl+14
+ lsr
+ sta t0
+ asl
+ adc t0
+ asl
+ adc #56
+ cmp wtp
+ bcs sw2
+ jmp miniini
+sw2: ldy wtp
+ lda wPass
+ beq sw4
+ lda secs
+ cmp lvl+15
+ bcs sw8
+sw4: lda lvl,y
+ cmp #$ff
+ bne swa
+ lda secs
+ cmp lvl+15
+ bcs sw8
+ lda wPass         ; von vorn, gespiegelt
+ eor #3
+ ora #2
+ sta wPass
+ lda #56
+ sta wtp
+ rts
+swa: lda lvl+1,y
+ sta wCnt
+ lda lvl+4,y
+ sta wDy
+ lda lvl+3,y
+ sta wY
+ lda wPass
+ lsr
+ bcc sw5
+ lda #0
+ sec
+ sbc wDy
+ sta wDy
+ lda #37
+ sbc wY            ; 294-y
+ sta wY
+sw5: lda #1
+ sta wTim
+ rts
+sw8: ldx #19       ; Feld leer?
+sw6: lda oT,x
+ bne sw7
+ dex
+ cpx #9
+ bne sw6
+ inc wDone
+ lda lvl+3
+ and #8
+ beq sw10
+ jmp finini
+sw10: lda lvl+3
+ lsr
+ bcc sw11
+ jmp bossini
+sw11: lda #2            ; Level ohne Boss geschafft
+ sta state
+ lda #40
+ sta dead
+sw7: rts
+sw3: dec wTim
+ bne sw7
+ ldy wtp
+ lda lvl+2,y
+ sta wTim
+ lda lvl,y
+ sta t1
+ ldx #19
+sw12: lda oT,x
+ beq sw13
+ dex
+ cpx #9
+ bne sw12
+ inc wTim
+ rts
+sw13: lda wY
+ sta wYs
+ clc
+ adc wDy
+ sta wY
+ lda lvl+5,y
+ sta t2
+ lda t1
+ jsr mkfoe
+ lda lvl+4         ; Traumlevel: Gluehkaefer sind Lichtkugeln
+ cmp #6
+ bne sw14
+ lda #0
+ sta oT,x
+ jsr orbat
+sw14: dec wCnt
+ bne sw7
+ lda t2
+ sta wPau
+ lda wtp
+ clc
+ adc #6
+ sta wtp
+ rts
+; ============================================================ neue Gegner
+nobj: lda oT,x
+ sec
+ sbc #18
+ asl
+ tay
+ lda noT,y
+ sta sp0
+ lda noT+1,y
+ sta sp0+1
+ jmp (sp0)
+noT: .word o_spin,o_drag,o_spor,o_mort,no9,o_fels
+nanim: ldy stage          ; A = Bild 0,2,4,6
+ clc
+ adc nb,y
+ sta t0
+ lda oA,x
+ lsr
+ lsr
+ lsr
+ and #1
+ clc
+ adc t0
+ sta oP,x
+no9: rts
+o_spin: lda #0            ; Spinne am Faden: weit auf und ab
+ jsr nanim
+ lda #2
+ sta t2
+ lda oA,x
+ asl
+ jsr sinvy
+ lda oA,x
+ and #63
+ cmp #44
+ bne no9
+no8: lda oX,x
+ cmp #50
+ bcc no9
+ jmp aimed
+o_drag: lda oA,x          ; Libelle: rein, stehen, drei Schuesse, Angriff
+ cmp #28
+ beq dg1
+ cmp #96
+ beq dg2
+ cmp #52
+ beq no8
+ cmp #64
+ beq no8
+ cmp #76
+ beq no8
+ bcs dg3
+ cmp #28
+ bcc dg3
+ lda #1
+ sta t2
+ lda oA,x
+ asl
+ asl
+ asl
+ jsr sinvy
+dg3: ldy stage
+ lda oA,x
+ lsr
+ and #1
+ clc
+ adc nb,y
+ adc #2
+ sta oP,x
+ rts
+dg1: lda #0
+ sta oU,x
+ sta oUl,x
+ beq dg3
+dg2: lda #$fc
+ sta oU,x
+ lda #0
+ sta oV,x
+ sta oVl,x
+ beq dg3
+o_spor: lda #4            ; Spore: treibt, platzt bei Naehe oder Treffer
+ jsr nanim
+ lda #0
+ sta t2
+ lda oA,x
+ asl
+ jsr sinvy
+ lda oT
+ beq no7
+ lda oX,x
+ sec
+ sbc oX
+ clc
+ adc #20
+ cmp #41
+ bcs no7
+ lda oY,x
+ sec
+ sbc oY
+ clc
+ adc #28
+ cmp #57
+ bcs no7
+ jsr spor
+ jsr boom
+ lda #2
+ jmp sfx
+no7: rts
+spor: txa                 ; 7 Kugeln im Kreis um Objekt x, x bleibt
+ pha
+ lda oX,x
+ sta t0
+ lda oY,x
+ sta t1
+ lda #14
+ sta spN
+spo1: lda spN
+ jsr efire
+ dec spN
+ dec spN
+ bpl spo1
+ pla
+ tax
+ rts
+spN: .byte 0
+o_mort: lda #6            ; Moerserkroete am Boden: Faecher nach oben
+ jsr nanim
+ lda #214
+ sta oY,x
+ lda oA,x
+ and #63
+ cmp #30
+ bne no7
+ lda oX,x
+ cmp #40
+ bcc no7
+ sta t0
+ lda #206
+ sta t1
+ txa
+ pha
+ lda #9
+ jsr efire
+ lda #10
+ jsr efire
+ lda #11
+ jsr efire
+ pla
+ tax
+ rts
+o_fels: ldy stage         ; Brocken: faellt, wenn du drunter bist
+ lda nb,y
+ clc
+ adc #11
+ sta oP,x
+ lda oV,x
+ ora oVl,x
+ bne fe5
+ lda oX,x
+ sec
+ sbc oX
+ cmp #40
+ bcs no7
+fe5: lda oVl,x
+ clc
+ adc #22
+ sta oVl,x
+ bcc fe6
+ inc oV,x
+fe6: lda oY,x
+ cmp #214
+ bcc no7
+ jsr boom
+ lda #2
+ jmp sfx
+thrd: lda oX,x            ; Faden zeichnen
+ cmp #166
+ bcs no7
+ sec
+ sbc #6
+ bcc no7
+ sta px
+ lda oY,x
+ sec
+ sbc #48
+ sta t6
+ lda #26
+tf1: sta py
+ cmp t6
+ bcs no7
+ jsr plot
+ lda py
+ clc
+ adc #3
+ bne tf1
+; ============================================================ Miniboss
+miniini: lda #1
+ sta bM
+ sta bOn
+ lda #0
+ sta bAg
+ sta bFl
+ lda #200
+ sta bX
+ lda #130
+ sta bY
+ ldx stage
+ lda mCo,x
+ sta bK
+ lda mHp,x
+ sta bHP
+ lda #12
+ jsr sfx
+ lda stage
+ asl
+ tax
+ lda mnT,x
+ sta sp2
+ lda mnT+1,x
+ sta sp2+1
+ jmp setmsg
+mHp: .byte 40,55,70,85
+mCo: .byte 8,3,13,10
+mnT: .word mn1,mn2,mn3,mn4
+mn1: M80 "           HIRSCHKAEFER","       WAECHTER DES WALDES"
+mn2: M80 "            FROSTMOTTE","         KALT UND SCHNELL"
+mn3: M80 "            MOORQUALLE","          VOLLER SPOREN"
+mn4: M80 "           GLUTLIBELLE","        DAS LETZTE FEUER"
+boss0: lda bM
+ cmp #1
+ beq mini
+ jmp boss
+mini: inc bAg
+ lda bX            ; Einflug
+ cmp #141
+ bcc mi1
+ dec bX
+ jmp mi3
+mi1: ldy bAg
+ lda sinT,y
+ jsr asr3
+ clc
+ adc #124
+ sta t0
+ lda stage         ; Kaefer und Libelle rammen
+ beq mi1a
+ cmp #3
+ bne mi2
+mi1a: lda bAg
+ sec
+ sbc #160
+ bcc mi2
+ cmp #64
+ bcs mi2
+ cmp #32
+ bcc mi1b
+ eor #63
+mi1b: asl
+ sta t1
+ lda t0
+ sec
+ sbc t1
+ sta t0
+mi2: lda t0
+ sta bX
+mi3: lda bAg
+ ldy stage
+ beq mi4
+ cpy #2
+ beq mi4
+ asl
+mi4: tay
+ lda sinT,y
+ cmp #$80
+ ror
+ ldy stage
+ cpy #2
+ bne mi5
+ cmp #$80
+ ror
+mi5: clc
+ adc #146
+ sta bY
+ lda oT
+ beq mdraw
+ lda bX
+ cmp #160
+ bcs mdraw
+ sec
+ sbc #6
+ sta t0
+ lda bY
+ sta t1
+ lda bAg
+ ldy stage
+ beq mk0
+ dey
+ beq mk1
+ dey
+ beq mk2
+ and #31           ; Glutlibelle
+ cmp #16
+ beq mia
+ lda bAg
+ and #127
+ cmp #64
+ beq mif
+ bne mdraw
+mk0: and #63
+ cmp #32
+ beq mif
+ bne mdraw
+mk1: and #79
+ cmp #64
+ beq mia
+ cmp #72
+ beq mia
+ bne mdraw
+mk2: and #127
+ beq mir
+ cmp #60
+ bne mdraw
+ ldx #19           ; Qualle spuckt eine Spore
+mk3: lda oT,x
+ beq mk4
+ dex
+ cpx #9
+ bne mk3
+ beq mdraw
+mk4: lda bY
+ sta wYs
+ lda #10
+ jsr mkfoe
+ lda bX
+ sta oX,x
+ bne mdraw
+mia: jmp bas
+mif: jmp fan
+mir: jmp ring
+mdraw: lda bAg
+ lsr
+ lsr
+ lsr
+ and #1
+ beq md1
+ lda #6
+md1: ldx stage
+ clc
+ adc nb,x
+ adc #12
+ sta bPtr
+ lda bFl
+ beq md2
+ dec bFl
+md2: rts
+mdie: lda #2              ; besiegt
+ sta bM
+ lda #0
+ sta bOn
+ lda #20
+ sta flash
+ lda #11
+ jsr sfx
+ lda bX
+ sec
+ sbc #6
+ sta px
+ lda bY
+ sec
+ sbc #40
+ sta py
+ lda #110
+ jsr spray
+ lda #1
+ sta pwP           ; eine Kapsel
+ lda #5
+ sta mdN
+ ldx #19
+mdi1: lda oT,x
+ bne mdi2
+ jsr random
+ and #31
+ clc
+ adc bX
+ sec
+ sbc #18
+ sta oX,x
+ jsr random
+ and #31
+ clc
+ adc bY
+ sec
+ sbc #18
+ sta oY,x
+ lda #7
+ sta oC,x
+ jsr boom
+ dec mdN
+ beq mdi3
+mdi2: dex
+ cpx #9
+ bne mdi1
+mdi3: lda #$50
+ jmp addsc
+mdN: .byte 0
+bossini: lda #6
+ jsr song
+ lda #1
+ sta bOn
+ lda #0
+ sta bAg
+ sta bFl
+ lda #200
+ sta bX
+ lda #130
+ sta bY
+ ldx stage
+ lda bCo,x
+ sta bK
+ lda bHps,x
+ ldy loopN
+ beq :+
+ lda #120
+: sta bHP
+ lda #12
+ jsr sfx
+ lda stage
+ asl
+ tax
+ lda bnT,x
+ sta sp2
+ lda bnT+1,x
+ sta sp2+1
+ jmp setmsg
+ 
+bHps: .byte 70,86,104,120
+bCo: .byte 10,14,13,4
+bPt: .byte P_SPID,P_KBAT,P_OWL,P_DARK
+@BOSS@
+bdraw: lda bM
+ cmp #1
+ bne *+5
+ jmp mdraw
+ ldx stage
+ lda bAg
+ lsr
+ lsr
+ lsr
+ and #3
+ cmp #3
+ bne :+
+ lda #1
+: sta t0
+ asl
+ adc t0
+ asl
+ adc bPt,x
+ sta bPtr
+ lda bFl
+ beq :+
+ dec bFl
+: rts
+@BHIT@
+bdie: lda bAg
+ and #3
+ bne :+
+ lda #11
+ jsr sfx
+ jsr random
+ and #31
+ clc
+ adc bX
+ sec
+ sbc #22
+ sta px
+ jsr random
+ and #31
+ clc
+ adc bY
+ sec
+ sbc #56
+ sta py
+ lda #14
+ jsr spray
+: lda bAg
+ and #7
+ bne bd5
+ ldx #19
+bd3: lda oT,x
+ beq bd4
+ dex
+ cpx #9
+ bne bd3
+ beq bd5
+bd4: jsr random
+ and #31
+ clc
+ adc bX
+ sec
+ sbc #20
+ sta oX,x
+ jsr random
+ and #31
+ clc
+ adc bY
+ sec
+ sbc #18
+ sta oY,x
+ lda #7
+ sta oC,x
+ jsr boom
+bd5: lda bAg
+ cmp #90
+ bcs :+
+ and #2
+ sta bFl
+ jmp bdraw
+: lda #0
+ sta bOn
+ rts

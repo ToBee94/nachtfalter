@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.2.0 - 2026-12-22
+### Neu
+- Neue Gegner: Fadenspinne, Libelle, Spore, Mörserkröte
+- Hindernisse: Säulen von oben und unten, fallende Brocken, in jeder Welt anders
+- Minibosse: Hirschkäfer, Frostmotte, Moorqualle, Glutlibelle
+- Powerup Salvenfeuer: mehr Schüsse, höhere Feuerrate
+- Gegner schießen von sich aus, die Schussrate steigt mit den Leveln
+- Level werden länger, zähere Gegner ab Welt 3
+- Zeitlevel zeigt die Restzeit, Lichtkugeln geben Sekunden
+
+### Behoben
+- Rekord wird im Spiel sofort aktualisiert und mit allen Stellen angezeigt
+
 ## 1.1.0 - 2026-12-22
 ### Neu
 - Sechs Powerups: Zielsucher, Drohnen, Zeitlupe, Lichtschild, Lichtblitz, Extraleben

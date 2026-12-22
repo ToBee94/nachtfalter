@@ -12,7 +12,14 @@ SCRN=$4000
 BMP=$6000
 STG=$8000
 SKY=STG+$3600
-NOBJ=30
+NOBJ=42
+xevent=$A000
+xspawn=$A003
+xboss=$A006
+xbhit=$A009
+xobj=$A00C
+xspor=$A00F
+xthrd=$A012
 NP=144
 NDSP=20
 .segment "HDR"
@@ -127,11 +134,16 @@ pL: .res NP
 pwZ: .res 1
 pwD: .res 1
 pwT: .res 1
+pwF: .res 1
 pwS: .res 1
 pwP: .res 1
 pwC: .res 1
 pwN: .res 1
 pwK: .res 1
+bM: .res 1            ; Miniboss: 0 noch nicht, 1 da, 2 besiegt
+fCl: .res 1           ; Uhr fuer Gegnerschuesse
+pwE:
+bK: .res 1            ; Bossfarbe
 .segment "BSS"
 L21: .res 256
 L16: .res 256
@@ -919,8 +931,7 @@ bossspr: lda bX
  beq :+
  lda #1
  bne :++
-: ldx stage
- lda bCo,x
+: lda bK
 : sta $d02c
  sta $d02d
  sta $d02e
@@ -1432,9 +1443,15 @@ amS: .repeat 128,i
  .byte (i*i*37+i*91+13) .mod 184
  .endrep
 ; ---- Software-Objekte: Schuesse, Kugeln, Lichtkugeln
-swobj: ldx #29
+swobj: ldx #NOBJ-1
 m_sw1: lda oT,x
  beq m_sw9
+ cmp #18           ; Spinnenfaden
+ bne m_sw0
+ stx k0
+ jsr xthrd
+ jmp m_sw8
+m_sw0:
  cpx #10
  bcc :+
  cpx #20

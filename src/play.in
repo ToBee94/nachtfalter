@@ -1,0 +1,1915 @@
+; ============================================================ Spiel
+sfxmap: .byte 0,1,2,4,5,6,7,8,9,10,11,3,13
+sfxPan: .byte 128
+sfx: stx sfsx
+ sty sfsy
+ tay
+ lda sfxmap,y
+ ldx sfxPan
+ jsr au_sfx
+ lda #128
+ sta sfxPan
+ ldx sfsx
+ ldy sfsy
+ rts
+sfsx: .byte 0
+sfsy: .byte 0
+loadst: ; A = 0-4 Landschaft, 5 = Logo nach $C800-Puffer nicht benutzt
+ asl
+ sta t0
+ asl
+ adc t0
+ clc
+ adc #12
+ tax
+ jmp unpk
+off: lda #$0b
+ sta $d011
+ jsr frame0
+ rts
+on: jsr frame0
+ lda #$3b
+ sta $d011
+ rts
+frame0: lda vb        ; nur warten
+ beq frame0
+ lda #0
+ sta vb
+ jmp au_tick
+clrobj: ldx #NOBJ-1
+ lda #0
+: sta oT,x
+ sta oF,x
+ sta oU,x
+ sta oUl,x
+ sta oV,x
+ sta oVl,x
+ sta oXl,x
+ dex
+ bpl :-
+ ldx #NP-1
+: sta pL,x
+ dex
+ bpl :-
+ sta inv
+ sta bOn
+ sta msgT
+ sta flash
+ sta echoN
+ sta echoN+1
+ sta echoA
+ sta wob
+ sta rw
+ sta hist
+ sta hist+1
+ sta nolit
+ sta state
+ sta dead
+ ldx #0
+: sta lit,x
+ sta lit+256,x
+ sta lit+512,x
+ sta lit+744,x
+ inx
+ bne :-
+ ldx #NDSP-1
+: txa
+ sta order,x
+ dex
+ bpl :-
+ rts
+wait: sta k0w
+: jsr frame
+ jsr fired
+ bcs :+
+ dec k0w
+ bne :-
+ clc
+: rts
+k0w: .byte 0
+k1w: .byte 0
+; ------------------------------------------------------------ Intro
+asr3: cmp #$80
+ ror
+asr2: cmp #$80
+ ror
+ cmp #$80
+ ror
+ clc
+ rts
+mothfr: lda tick
+ lsr
+ lsr
+ and #3
+ clc
+ adc tilt
+ adc #P_MOTH
+ sta oP
+ rts
+.macro IDXSEL n
+ lda #n
+ jsr loadst
+.endmacro
+intro: jsr off
+ IDXSEL 7
+ jsr $8000
+ jmp title
+; ------------------------------------------------------------ Titel
+title: jsr off
+ jsr cls
+ jsr clrobj
+ lda #4
+ jsr loadst
+ lda #4
+ jsr colset
+ ldx #36            ; Logo hinter den Himmel legen
+ jsr logoput
+ lda #1
+ sta ttl
+ lda #0
+ sta stage
+ sta tilt
+ jsr speeds
+ lda #1
+ sta oT
+ lda #20
+ sta light
+ lda #3
+ ldx #1
+ jsr rowcol
+ jsr hudcol
+ lda #255
+ sta ttS
+ jsr on
+ lda auCur
+ cmp #1
+ beq :+
+ lda #1
+ jsr song
+: lda #0
+ sta fade
+ti1: lda tick
+ lsr
+ lsr
+ lsr
+ lsr
+ lsr
+ lsr
+ and #3
+ cmp ttS
+ beq ti2
+ sta ttS
+ tax
+ lda ttl0,x
+ sta sp2
+ lda tth0,x
+ sta sp2+1
+ ldx #1
+ ldy #0
+ jsr textat
+ti2: lda joyO         ; Geheimnis
+ eor #$ff
+ and joy
+ and #64
+ beq :+
+ inc disco
+ lda disco
+ cmp #5
+ bne :+
+ lda #60
+ sta flash
+ lda #9
+ jsr sfx
+: lda disco
+ cmp #5
+ bcc :+
+ ldx #0
+ jsr objpx
+ lda #3
+ jsr spray
+: lda flash
+ beq :+
+ dec flash
+: jsr scroll
+ lda tick
+ tay
+ lda sinT,y
+ jsr asr2
+ adc #160
+ sta oY
+ tya
+ asl
+ tay
+ lda sinT,y
+ jsr asr2
+ adc #92
+ sta oX
+ jsr mothfr
+ ldx #2             ; Gluehkaefer
+ti3: txa
+ lsr
+ ror
+ ora #$20
+ clc
+ adc tick
+ tay
+ sty t0
+ lda sinT,y
+ jsr asr2
+ adc #165
+ sta oY+9,x
+ lda t0
+ clc
+ adc #70
+ tay
+ lda sinT,y
+ cmp #$80
+ ror
+ clc
+ adc #88
+ sta oX+9,x
+ lda tick
+ lsr
+ lsr
+ and #1
+ clc
+ adc #P_GLOW
+ sta oP+9,x
+ lda #13
+ sta oC+9,x
+ lda #15
+ sta oT+9,x
+ dex
+ bne ti3
+ jsr frame
+ jsr fired
+ bcs :+
+ jmp ti1
+: lda #5
+ jsr sfx
+ lda #40
+ sta flash
+: jsr scroll
+ jsr frame
+ dec flash
+ bne :-
+ jmp newgame
+ttS: .byte 0
+ttl0: .byte <tt1,<tt2,<tt3,<tt4
+tth0: .byte >tt1,>tt2,>tt3,>tt4
+tt1: .byte "        FEUER ODER J = STARTEN          ",$ff
+tt2: .byte "  FLIEGEN: JOYSTICK 2 ODER W A S D      ",$ff
+tt3: .byte "  L HALTEN = ZEIT ZURUECKDREHEN         ",$ff
+tt4: .byte "  LICHT VOLL: LEERTASTE = LICHTNOVA     ",$ff
+auCur: .byte 0
+song: sta auCur
+ jmp au_song
+logoput:
+ ldx #6
+lp2: lda logo_c01,x
+ asl
+ asl
+ asl
+ asl
+ ora logo_c10,x
+ sta t0
+ lda logo_c11,x
+ pha
+ txa
+ clc
+ adc #2
+ tay
+ lda crl,y
+ sta sp0
+ sta sp1
+ lda crh,y
+ sta sp0+1
+ sec
+ sbc #$98
+ sta sp1+1
+ pla
+ sta t1
+ ldy #39
+: lda t0
+ sta (sp1),y
+ lda t1
+ sta (sp0),y
+ dey
+ bpl :-
+ dex
+ bpl lp2
+ rts
+speeds: ldx #2
+sp1l: lda #0
+ sta t0
+ sta t1
+ ldy ttl
+ bne :+
+ ldy lvl+2
+ bne :++
+: ldy #16
+: lda t0
+ clc
+ adc spdL,x
+ sta t0
+ lda t1
+ adc spdH,x
+ sta t1
+ dey
+ bne :-
+ ldy #4
+: lsr t1
+ ror t0
+ dey
+ bne :-
+ lda t0
+ sta bSl,x
+ lda t1
+ sta bSh,x
+ dex
+ bpl sp1l
+ rts
+spdL: .byte $60,$20,$80
+spdH: .byte 0,1,2
+scroll: ldx #2
+bd1: lda bLo,x
+ clc
+ adc bSl,x
+ sta bLo,x
+ lda bPx,x
+ adc bSh,x
+ cmp #8
+ bcc :+
+ sbc #8
+ inc bCol,x
+: sta bPx,x
+ dex
+ bpl bd1
+ lda msgT
+ beq :+
+ dec msgT
+: rts
+; ------------------------------------------------------------ Anzeige oben
+hudcol: ldx #39
+: lda #$ba
+ sta SCRN,x
+ sta SCRN+40,x
+ lda #1
+ sta $d800,x
+ lda #7
+ sta $d800+40,x
+ dex
+ bpl :-
+ rts
+; HUD-Zelle A (Nr. in hud.bin) an sp1
+hcell: sta t0
+ lda #0
+ sta sp0+1
+ lda t0
+ asl
+ rol sp0+1
+ asl
+ rol sp0+1
+ asl
+ rol sp0+1
+ clc
+ adc #<hudg
+ sta sp0
+ lda sp0+1
+ adc #>hudg
+ sta sp0+1
+ ldy #7
+: lda (sp0),y
+ sta (sp1),y
+ dey
+ bpl :-
+adv8: lda sp1
+ clc
+ adc #8
+ sta sp1
+ bcc :+
+ inc sp1+1
+: rts
+.macro AT row,col
+ lda #<(BMP+row*320+col*8)
+ sta sp1
+ lda #>(BMP+row*320+col*8)
+ sta sp1+1
+.endmacro
+hudstat: TXT 0,1,hS1
+ TXT 0,24,hS2
+ TXT 1,1,hS3
+ TXT 1,16,hS4
+hudhi: AT 0,31
+ ldx #2
+: lda hisc,x
+ jsr hex
+ dex
+ bpl :-
+ rts
+hex: pha
+ lsr
+ lsr
+ lsr
+ lsr
+ jsr dig
+ pla
+ and #15
+dig: stx t4
+ clc
+ adc #16            ; '0' = 48-32
+ jsr putch
+ jsr adv8
+ ldx t4
+ rts
+hS1: .byte "PUNKTE",$ff
+hS2: .byte "REKORD",$ff
+hS3: .byte "LICHT",$ff
+hS4: .byte "ZEIT",$ff
+hud: lda ttl
+ beq :+
+ rts
+: lda tick
+ and #3
+ beq hu0
+ cmp #1
+ beq hu1
+ cmp #2
+ bne :+
+ jmp hu2
+: AT 1,31
+ ldx #0             ; Leben
+: lda #H_LIFE
+ cpx lives
+ bcc :+
+ lda #H_LIFE0
+: pha
+ stx t4
+ jsr hcell
+ pla
+ clc
+ adc #1
+ jsr hcell
+ ldx t4
+ inx
+ cpx #4
+ bne :--
+ AT 0,18
+ lda #56            ; X
+ jsr putch
+ jsr adv8
+ lda mult
+ jmp dig
+hu0: AT 0,8
+ ldx #2
+: lda score,x
+ jsr hex
+ dex
+ bpl :-
+ lda #0
+ jmp dig
+hu1: AT 1,7           ; Licht 0-32
+ lda light
+ ldx #8
+ jmp bar
+hu2: lda bOn
+ beq :+
+ lda bHP            ; Bossenergie statt Zeit-Text? eigene Zeile oben Mitte
+: AT 1,21
+ lda zeit
+ lsr
+ lsr
+ lsr
+ ldx #8
+ ; Balken: A = Viertel, X = Zellen
+bar: sta t6
+ stx t5
+ba_1: lda t6
+ cmp #5
+ bcc :+
+ lda #4
+: sta t4
+ lda t6
+ sec
+ sbc t4
+ sta t6
+ lda t4
+ clc
+ adc #H_BAR
+ jsr hcell
+ dec t5
+ bne ba_1
+ rts
+@ADDSC@
+; ------------------------------------------------------------ Partie
+newgame: lda #0
+ sta score
+ sta score+1
+ sta score+2
+ sta loopN
+map: jsr off
+ jsr cls
+ lda score
+ sta sco
+ lda score+1
+ sta sco+1
+ lda score+2
+ sta sco+2
+ jsr clrobj
+ lda #2
+ sta ttl
+ lda #1
+ sta nolit
+ lda auCur
+ cmp #1
+ beq :+
+ lda #1
+ jsr song
+: lda #0
+ sta fin
+ IDXSEL 5
+ jsr $8000
+ sta level
+ sta $df05         ; Leveldaten: eine Seite aus dem REU
+ lda #0
+ sta $df02
+ sta $df04
+ sta $df07
+ sta $df09
+ sta $df0a
+ lda #>lvl
+ sta $df03
+ lda #LVBANK
+ sta $df06
+ lda #1
+ sta $df08
+ lda #$91
+ sta $df01
+ lda #0
+ sta chain
+ lda #1
+ sta mult
+ lda #3
+ sta lives
+ lda lvl+10
+ sta light
+ lda #200
+ sta zeit
+ lda lvl
+ sta stage
+newstage: jsr off
+ jsr cls
+ lda lvl+10
+ pha
+ jsr clrobj
+ pla
+ sta light
+ lda sco
+ sta score
+ lda sco+1
+ sta score+1
+ lda sco+2
+ sta score+2
+ lda #0
+ sta orbC
+ sta hitF
+ sta evOn
+ sta secs
+ sta secF
+ ldx #7
+: sta pwZ,x
+ dex
+ bpl :-
+ lda #5
+ sta pwC
+ lda lvl+9
+ sta limit
+ lda stage
+ jsr loadst
+ lda stage
+ jsr colset
+ lda #0
+ sta ttl
+ sta tilt
+ sta fade
+ sta frm
+ jsr speeds
+ jsr hudcol
+ jsr hudstat
+ lda #1
+ sta oT
+ lda #30
+ sta oX
+ lda #140
+ sta oY
+ jsr mothfr
+ lda lvl+1
+ jsr song
+ lda #56
+ sta wtp
+ lda #0
+ sta wCnt
+ sta wDone
+ lda #1
+ sta wPass
+ lda #30
+ sta wPau
+ jsr clrmsg
+ ldy #39
+: lda lvl+16,y
+ sec
+ sbc #32
+ sta msg,y
+ dey
+ bpl :-
+ lda #110
+ sta msgT
+ jsr on
+gloop: jsr frame
+ lda rw
+ beq gl1
+ ; --- Zeit laeuft rueckwaerts
+ lda #24
+ sta wob
+ lda zeit
+ beq glr
+ dec zeit
+ lda hist
+ ora hist+1
+ beq glr
+ lda joy
+ and #$50           ; L oder Feuer
+ bne gloop
+glr: lda #0          ; loslassen: Echo erscheint
+ sta rw
+ sta wob
+ sta joyO
+ lda #9
+ jsr sfx
+ lda #0
+ sta au_low
+ lda #40
+ sta inv
+ ldx #0
+ jsr objpx
+ lda #16
+ jsr spray
+ jmp gloop
+gl1: lda joy
+ and #$40
+ bne rwgo
+ lda dead
+ beq gl2
+ lda state
+ cmp #1
+ bne gl2
+ lda dead
+ cmp #100
+ bcs gl2
+ jsr fired
+ bcc gl2
+rwgo: lda zeit
+ cmp #8
+ bcc gl2
+ lda hist+1
+ bne :+
+ lda hist
+ cmp #10
+ bcc gl2
+: lda #1
+ sta rw
+ lda #0
+ sta echoN
+ sta echoN+1
+ lda #8
+ jsr sfx
+ jmp gloop
+gl2: inc frm
+ bne :+
+ inc frmH
+: lda #0
+ sta eF
+ jsr scroll
+ jsr event
+ jsr player
+ jsr echo
+ jsr spawner
+ jsr objs
+ jsr power
+ lda bOn
+ beq :+
+ lda pwT
+ beq glb
+ lda frm
+ lsr
+ bcs :+
+glb: jsr boss
+: lda fin
+ beq :+
+ jsr finlog
+: jsr hits
+ lda frm
+ and #7
+ bne :+
+ lda zeit
+ cmp #250
+ bcs :+
+ inc zeit
+: lda flash
+ beq :+
+ dec flash
+: lda light          ; Musik waechst mit dem Licht
+ lsr
+ lsr
+ lsr
+ cmp #4
+ bcc :+
+ lda #3
+: sta au_layer
+ lda dead
+ bne :+
+ jmp gloop
+: dec dead
+ beq :+
+ jmp gloop
+: lda state
+ cmp #2
+ bne :+
+ jmp stclear
+: lda #0
+ sta au_low
+ lda lives
+ bne :+
+ jmp gameover
+: lda #1
+ sta oT
+ lda #30
+ sta oX
+ lda #140
+ sta oY
+ lda #120
+ sta inv
+ lda #8
+ sta light
+ lda #0
+ sta state
+ jmp gloop
+event: lda secF        ; Sekundenuhr
+ clc
+ adc #1
+ cmp #50
+ bcc :+
+ lda #0
+ inc secs
+ ldx limit
+ beq :+
+ dec limit
+ bne :+
+ inc limit         ; Zeit abgelaufen
+ ldx #0
+ stx light
+ jsr ouch
+ lda #0
+: sta secF
+ lda #0
+ sta evOn
+ lda lvl+4
+ beq ev9
+ lda secs
+ sec
+ sbc lvl+5
+ bcc ev9
+ ldx lvl+6
+ beq :+
+ cmp lvl+6
+ bcs ev9
+: lda lvl+4
+ sta evOn
+ cmp #2
+ beq evst
+ cmp #4
+ beq evth
+ cmp #7
+ beq evgu
+ev9: rts
+evst: lda frm        ; Sturm
+ and #3
+ bne ev9
+ lda oX
+ cmp #18
+ bcc :+
+ dec oX
+: jsr random
+ cmp #2
+ bcs ev9
+ lda #22
+ sta flash
+ lda #12
+ jmp sfx2
+evth: lda frmH
+ lsr
+ lda frm
+ bne ev9
+ ldx #19
+: lda oT,x
+ beq :+
+ dex
+ cpx #9
+ bne :-
+ rts
+: jsr random
+ and #127
+ clc
+ adc #80
+ sta wYs
+ lda #6
+ jmp mkfoe
+evgu: lda frm
+ cmp #50
+ bcs ev9
+ jsr scroll
+ ldx #19
+: lda oT,x
+ cmp #10
+ bcc :+
+ lda oX,x
+ cmp #3
+ bcc :+
+ dec oX,x
+: dex
+ cpx #9
+ bne :--
+ rts
+sfx2: ldx #128
+ jmp au_sfx
+; Gegner Typ A in Platz X, Hoehe wYs
+wYs: .byte 0
+orbat: ldy #29
+: lda oT,y
+ beq :+
+ dey
+ cpy #26
+ bne :-
+ rts
+: lda #5
+ sta oT,y
+ lda #178
+ sta oX,y
+ lda wYs
+ sta oY,y
+ lda #0
+ sta oV,y
+ sta oVl,y
+ sta oA,y
+ sta oUl,y
+ lda #$ff
+ sta oU,y
+ rts
+mkfoe: tay
+ clc
+ adc #10
+ sta oT,x
+ lda #178
+ sta oX,x
+ lda wYs
+ sta oY,x
+ lda #0
+ sta oA,x
+ sta oXl,x
+ sta oYl,x
+ sta oV,x
+ sta oVl,x
+ sta oF,x
+ lda eHp,y
+ clc
+ adc lvl+11
+ sta oH,x
+ lda eCo,y
+ sta oC,x
+ lda eUl,y
+ sta oUl,x
+ lda eUh,y
+ sta oU,x
+ rts
+; ---- Endkampf: Overlay mit eigener Zeichenroutine
+finini: jsr off
+ IDXSEL 6
+ lda #1
+ sta fin
+ lda #0
+ sta hist
+ sta hist+1
+ sta echoN
+ sta echoN+1
+ jsr $8000
+ lda #6
+ jsr song
+ lda #<bfi
+ sta sp2
+ lda #>bfi
+ sta sp2+1
+ jsr setmsg
+ lda #13
+ jsr sfx2
+ jmp on
+finlog: jsr $8006
+ lda BS+1
+ beq :+
+ lda state
+ bne :+
+ lda #2
+ sta state
+ lda #30
+ sta dead
+: ldx #9             ; Schuesse gegen das Auge
+: lda oT,x
+ cmp #2
+ bne :+
+ stx k0
+ jsr $8009
+ ldx k0
+ bcc :+
+ lda #0
+ sta oT,x
+ jsr objpx
+ lda #4
+ jsr spray
+ lda #1
+ jsr sfx
+ ldx k0
+: dex
+ bne :--
+ lda inv
+ ora dead
+ bne :+
+ lda oT
+ beq :+
+ jsr $800c
+ bcc :+
+ jmp ouch
+: rts
+; ---- Zeit-Echo: das fruehere Ich schiesst mit
+echo: lda echoA
+ beq :+
+ lda echoF
+ beq :+
+ lda oX
+ pha
+ lda oY
+ pha
+ lda echoX
+ sta oX
+ lda echoY
+ sta oY
+ lda #0
+ tay
+ jsr shot
+ pla
+ sta oY
+ pla
+ sta oX
+: rts
+player: lda inv
+ beq :+
+ dec inv
+: lda oT
+ bne :+
+ rts
+: lda #0
+ sta tilt
+ lda joy
+ lsr
+ bcc :+
+ ldy #4
+ sty tilt
+ ldy oY
+ cpy #72
+ bcc :+
+ dec oY
+ dec oY
+: lsr
+ bcc :+
+ ldy oY
+ cpy #222
+ bcs :+
+ inc oY
+ inc oY
+: lsr
+ bcc :+
+ ldy oX
+ cpy #17
+ bcc :+
+ dec oX
+: lsr
+ bcc :+
+ ldy oX
+ cpy #150
+ bcs :+
+ inc oX
+: jsr mothfr
+ lda rate
+ beq :+
+ dec rate
+: lda state
+ cmp #2
+ beq plrr
+ lda joy
+ and #16
+ beq pl5
+ lda rate
+ bne pl5
+ lda #1
+ sta eF
+ lda #0
+ jsr sfx
+ lda light
+ lsr
+ lsr
+ lsr
+ tay
+ lda ratT,y
+ sta rate
+ cpy #1
+ beq pl2
+ bcs pl3
+ lda #0
+ tay
+ jsr shot
+ jmp pl5
+pl2: lda #0
+ ldy #6
+ jsr shot
+ lda #0
+ ldy #250
+ jsr shot
+ jmp pl5
+pl3: lda #0
+ tay
+ jsr shot
+ lda #1
+ ldy #4
+ jsr shot
+ lda #$ff
+ ldy #252
+ jsr shot
+pl5: lda frm          ; Lichtstaub hinter dem Falter
+ and #3
+ bne :+
+ ldx #0
+ jsr objpx
+ lda #1
+ jsr spray
+: lda joy
+ and #32
+ beq plrr
+ lda light
+ cmp #32
+ bcc plrr
+ jmp nova
+plrr: rts
+ratT: .byte 9,9,10,8,7
+shot: sta t0
+ sty t1
+ ldx #9
+: lda oT,x
+ beq :+
+ dex
+ bne :-
+ rts
+: lda #2
+ sta oT,x
+ lda oX
+ clc
+ adc #7
+ sta oX,x
+ lda oY
+ clc
+ adc t1
+ sta oY,x
+ lda #5
+ sta oU,x
+ lda #0
+ sta oUl,x
+ sta oVl,x
+ sta oA,x
+ sta oF,x
+ lda t0
+ sta oV,x
+ rts
+nova: lda #14
+ sta light
+ lda #30
+ sta flash
+ lda #5
+ jsr sfx
+ ldx #0
+ jsr objpx
+ lda #90
+ jsr spray
+ ldx #20
+: lda oT,x
+ beq :+
+ jsr boom
+: inx
+ cpx #27
+ bne :--
+ ldx #10
+: lda oT,x
+ cmp #10
+ bcc :+
+ lda #8
+ sta t2
+ jsr hurt
+: inx
+ cpx #20
+ bne :--
+ lda bOn
+ beq :+
+ lda #12
+ jsr bosshit
+: lda #20
+ sta inv
+ rts
+objs: ldx #29
+ob1: lda oT,x
+ beq ob8
+ cpx #10
+ bcc obg
+ cmp #6
+ beq obg
+ lda pwT          ; Zeitlupe
+ beq obg
+ lda frm
+ lsr
+ bcs ob8
+obg: lda oT,x
+ asl
+ tay
+ lda obT,y
+ sta sp0
+ lda obT+1,y
+ sta sp0+1
+ inc oA,x
+ jsr callsp
+ lda oT,x
+ beq ob8
+ cpx #0
+ beq ob8
+ lda oXl,x
+ clc
+ adc oUl,x
+ sta oXl,x
+ lda oX,x
+ adc oU,x
+ sta oX,x
+ beq :+
+ cmp #190
+ bcc :++
+: lda #0
+ sta oT,x
+: lda oYl,x
+ clc
+ adc oVl,x
+ sta oYl,x
+ lda oY,x
+ adc oV,x
+ cmp #228
+ bcs ob7
+ cmp #66
+ bcs :+
+ob7: cpx #10
+ bcc ob6
+ cpx #20
+ bcc ob8
+ob6: lda #0
+ sta oT,x
+ beq ob8
+: sta oY,x
+ob8: dex
+ bpl ob1
+ rts
+callsp: jmp (sp0)
+obT: .word o_r,o_r,o_shot,o_boom,o_r,o_orb,o_pow,o_r,o_r,o_r,o_gnat,o_bat,o_wasp,o_wisp,o_beet,o_glow,o_thief,o_eyeb
+o_r: rts
+o_boom: lda oA,x
+ lsr
+ lsr
+ cmp #6
+ bcc :+
+ lda #0
+ sta oT,x
+ lda pwP
+ beq obr
+ lda #0
+ sta pwP
+ jmp powset
+obr: rts
+: adc #P_EXPL
+ sta oP,x
+ rts
+; ---- Extras
+o_shot: lda pwZ         ; Zielsucher
+ beq obr
+ lda bOn
+ beq :+
+ lda bY
+ jmp os3
+: ldy #19
+os1: lda oT,y
+ cmp #10
+ bcc os2
+ lda oX,y
+ cmp #172
+ bcs os2
+ cmp oX,x
+ bcs os4
+os2: dey
+ cpy #9
+ bne os1
+ rts
+os4: lda oY,y
+os3: cmp oY,x
+ beq obr
+ bcc :+
+ inc oY,x
+ inc oY,x
+ rts
+: dec oY,x
+ dec oY,x
+ rts
+powput: lda dead       ; Kapsel vom rechten Rand, wenn keine da ist
+ bne pp9
+ ldx #19
+: lda oT,x
+ cmp #6
+ beq pp9
+ dex
+ cpx #9
+ bne :-
+ ldx #19
+: lda oT,x
+ beq :+
+ dex
+ cpx #9
+ bne :-
+pp9: rts
+: lda #178
+ sta oX,x
+ jsr random
+ and #127
+ clc
+ adc #80
+ sta oY,x
+powset: lda #6
+ sta oT,x
+ lda #0
+ sta oA,x
+ sta oXl,x
+ sta oYl,x
+ sta oF,x
+ lda #$ff
+ sta oU,x
+ lda #$80
+ sta oUl,x
+ inc pwN
+ lda pwN
+ and #7
+ tay
+ lda pwO,y
+ sta pwK
+ rts
+pwO: .byte 5,0,3,1,4,2,0,1      ; Reihenfolge der Extras
+pwL: .byte 58,36,52,51,34,44    ; Z D T S B L
+o_pow: ldy #20           ; Kapsel mit Buchstabe nach $7F40 zeichnen
+ stx k0
+ ldx #60
+: lda capL,y
+ sta $7f40,x
+ lda capM,y
+ sta $7f41,x
+ lda capR,y
+ sta $7f42,x
+ dex
+ dex
+ dex
+ dey
+ bpl :-
+ ldy pwK
+ lda pwL,y
+ asl
+ asl
+ asl
+ sta sp0
+ lda #0
+ rol
+ clc
+ adc #>font
+ sta sp0+1
+ lda #<font
+ clc
+ adc sp0
+ sta sp0
+ bcc :+
+ inc sp0+1
+: ldx #21
+ ldy #0
+: lda (sp0),y
+ ora #$55
+ sta $7f41,x
+ inx
+ inx
+ inx
+ iny
+ cpy #8
+ bne :-
+ ldx k0
+ lda #253
+ sta oP,x
+ lda tick
+ lsr
+ lsr
+ and #7
+ tay
+ lda dcol,y
+ sta oC,x
+ lda #0
+ sta t2
+ lda oA,x
+ asl
+ jsr sinvy
+ jmp o_orb
+pwkill: dec pwC          ; jeder achte Abschuss laesst eine Kapsel fallen
+ bne :+
+ lda #8
+ sta pwC
+ sta pwP
+: rts
+powget: ldx #0
+ jsr objpx
+ lda #40
+ jsr spray
+ lda #9
+ jsr sfx
+ jsr clrmsg
+ lda pwK
+ asl
+ asl
+ sta t0
+ asl
+ clc
+ adc t0
+ tax
+ ldy #14
+: lda pwX,x
+ sta msg,y
+ inx
+ iny
+ cpy #26
+ bne :-
+ lda #70
+ sta msgT
+ ldy pwK
+ cpy #3
+ bcs :+
+ lda #250
+ sta pwZ,y
+ cpy #2
+ bne pg9
+ lda #1
+ sta au_low
+pg9: rts
+: bne :+
+ lda #3
+ sta pwS
+ rts
+: cpy #4
+ bne :+
+ lda light
+ pha
+ jsr nova
+ pla
+ sta light
+ rts
+: lda #250
+ sta zeit
+ lda lives
+ cmp #4
+ bcs pg9
+ inc lives
+ rts
+power: lda frm          ; Uhren
+ and #3
+ bne pw3
+ ldx #2
+pw1: lda pwZ,x
+ beq pw2
+ dec pwZ,x
+ bne pw2
+ cpx #2
+ bne pw2
+ lda dead
+ bne pw2
+ sta au_low
+pw2: dex
+ bpl pw1
+pw3: lda bOn          ; Nachschub im Bosskampf
+ ora fin
+ beq pw4
+ lda frm
+ bne pw4
+ lda frmH
+ lsr
+ bcs pw4
+ jsr powput
+pw4: lda pwD
+ beq pw5
+ lda oT
+ bne pw6
+pw5: ldx #9            ; keine Drohnen
+: lda oT,x
+ cmp #5
+ bne :+
+ lda #0
+ sta oT,x
+: dex
+ cpx #7
+ bne :--
+ rts
+pw6: lda tick
+ asl
+ asl
+ tay
+ lda sinT,y
+ jsr asr3
+ sta t3
+ ldx #8
+pw7: lda #5
+ sta oT,x
+ lda #0
+ sta oU,x
+ sta oUl,x
+ sta oV,x
+ sta oVl,x
+ lda oX
+ clc
+ adc #4
+ sta oX,x
+ lda t3
+ clc
+ adc oY
+ cpx #9
+ beq :+
+ sec
+ sbc #24
+ jmp pw8
+: clc
+ adc #24
+pw8: cmp #72
+ bcs *+4
+ lda #72
+ sta oY,x
+ lda t3           ; zweite Drohne gegenlaeufig
+ eor #$ff
+ sta t3
+ inx
+ cpx #10
+ bne pw7
+ lda joy
+ and #16
+ beq pw9
+ lda state
+ bne pw9
+ lda frm
+ and #7
+ bne pw9
+ lda frm
+ and #8
+ lsr
+ lsr
+ lsr
+ clc
+ adc #8
+ tax
+ lda oX
+ pha
+ lda oY
+ pha
+ lda oX,x
+ sta oX
+ lda oY,x
+ sta oY
+ lda #0
+ tay
+ jsr shot
+ pla
+ sta oY
+ pla
+ sta oX
+pw9: rts
+o_orb: lda oT
+ beq o_r
+ lda oX,x
+ sec
+ sbc oX
+ bcs :+
+ eor #$ff
+ adc #1
+: cmp #34
+ bcs or2
+ lda oY,x
+ cmp oY
+ beq or2
+ bcs :+
+ inc oY,x
+ inc oY,x
+ bne or2
+: dec oY,x
+or2: rts
+; Lichtdieb: folgt Flughoehe, saugt bei Naehe Licht
+o_thief: lda #P_THIEF
+ jsr anim2
+ lda frm
+ and #1
+ bne :+
+ lda oY,x
+ cmp oY
+ beq :+
+ bcs th1
+ inc oY,x
+ bne :+
+th1: dec oY,x
+: lda oX,x
+ sec
+ sbc oX
+ clc
+ adc #20
+ cmp #40
+ bcs :+
+ lda frm
+ and #15
+ bne :+
+ lda light
+ beq :+
+ dec light
+: rts
+; Augenfledermaus: sieht im Dunkeln, schiesst nur, wenn du wenig Licht hast
+o_eyeb: lda #P_EYEB
+ jsr anim2
+ lda #1
+ sta t2
+ lda oA,x
+ asl
+ jsr sinvy
+ lda oA,x
+ and #63
+ cmp #30
+ bne :+
+ lda oX,x
+ cmp #60
+ bcc :+
+ jmp aimed
+: rts
+@ENEMY@
+@AIM@
+@EFIRE@
+; Explosion mit Funken; X bleibt
+boom: stx t6
+ lda oX,x
+ lsr
+ clc
+ adc #64
+ sta sfxPan
+ jsr objpx
+ lda #16
+ jsr spray
+ ldx t6
+@BOOM@
+@ORB@
+@HURT@
+;        Muecke Fled Wespe Irrl Kaefer Gluehw Dieb Auge
+eSc: .byte $01,$02,$03,$04,$08,$05,$06,$05
+eHp: .byte 1,2,2,4,8,1,3,3
+eCo: .byte 3,4,8,14,5,13,10,2
+eUl: .byte $c0,$20,$00,$80,$90,$00,$40,$60
+eUh: .byte $fe,$ff,$ff,$ff,$ff,$ff,$ff,$ff
+@SPAWN@
+bossini: lda #6
+ jsr song
+ lda #1
+ sta bOn
+ lda #0
+ sta bAg
+ sta bFl
+ lda #200
+ sta bX
+ lda #130
+ sta bY
+ ldx stage
+ lda bHps,x
+ ldy loopN
+ beq :+
+ lda #120
+: sta bHP
+ lda #12
+ jsr sfx
+ lda stage
+ asl
+ tax
+ lda bnT,x
+ sta sp2
+ lda bnT+1,x
+ sta sp2+1
+ jmp setmsg
+bHps: .byte 70,86,104,120
+bCo: .byte 10,14,13,4
+bPt: .byte P_SPID,P_KBAT,P_OWL,P_DARK
+@BOSS@
+bdraw: ldx stage
+ lda bAg
+ lsr
+ lsr
+ lsr
+ and #3
+ cmp #3
+ bne :+
+ lda #1
+: sta t0
+ asl
+ adc t0
+ asl
+ adc bPt,x
+ sta bPtr
+ lda bFl
+ beq :+
+ dec bFl
+: rts
+@BHIT@
+bdie: lda bAg
+ and #3
+ bne :+
+ lda #11
+ jsr sfx
+ jsr random
+ and #31
+ clc
+ adc bX
+ sec
+ sbc #22
+ sta px
+ jsr random
+ and #31
+ clc
+ adc bY
+ sec
+ sbc #56
+ sta py
+ lda #14
+ jsr spray
+: lda bAg
+ and #7
+ bne bd5
+ ldx #19
+bd3: lda oT,x
+ beq bd4
+ dex
+ cpx #9
+ bne bd3
+ beq bd5
+bd4: jsr random
+ and #31
+ clc
+ adc bX
+ sec
+ sbc #20
+ sta oX,x
+ jsr random
+ and #31
+ clc
+ adc bY
+ sec
+ sbc #18
+ sta oY,x
+ lda #7
+ sta oC,x
+ jsr boom
+bd5: lda bAg
+ cmp #90
+ bcs :+
+ and #2
+ sta bFl
+ jmp bdraw
+: lda #0
+ sta bOn
+ rts
+@HITS@
+ouch: lda pwS
+ beq :+
+ dec pwS
+ lda #60
+ sta inv
+ lda #5
+ jsr sfx
+ ldx #0
+ jsr objpx
+ lda #50
+ jmp spray
+: lda #1
+ sta mult
+ sta hitF
+ lda #0
+ sta chain
+ lda #4
+ jsr sfx
+ lda light
+ cmp #8
+ bcc :+
+ sbc #8
+ sta light
+ lda #75
+ sta inv
+ lda #10
+ sta flash
+ rts
+: ldx #0
+ jsr objpx
+ lda #60
+ jsr spray
+ lda #0
+ sta oT
+ lda #11
+ jsr sfx
+ lda state
+ cmp #2
+ bne :+
+ rts
+: lda dead
+ bne :+
+ lda #120
+ sta dead
+ lda #1
+ sta state
+ sta au_low
+ dec lives
+ lda zeit
+ cmp #8
+ bcc :+
+ lda #<mrw
+ sta sp2
+ lda #>mrw
+ sta sp2+1
+ jsr setmsg
+: rts
+stclear: lda #0
+ sta state
+ sta au_low
+ sta zpad
+ lda lives
+ cmp #4
+ bcs :+
+ inc lives
+: lda #1
+ sta oT
+ lda #7
+ jsr song
+ lda #<mcl
+ sta sp2
+ lda #>mcl
+ sta sp2+1
+ jsr setmsg
+ lda #150
+ sta msgT
+ sta k1w
+sc1: inc frm
+ jsr scroll
+ jsr mothfr
+ lda k1w
+ cmp #60
+ bcs :+
+ lda oX
+ cmp #170
+ bcs :+
+ inc oX
+ inc oX
+: jsr frame
+ dec k1w
+ bne sc1
+ lda score
+ sta sco
+ lda score+1
+ sta sco+1
+ lda score+2
+ sta sco+2
+ jsr sv_hi
+ lda #1            ; Sterne
+ sta t0
+ lda orbC
+ cmp lvl+13
+ bcc :+
+ inc t0
+ lda hitF
+ bne :+
+ inc t0
+: ldx level
+ lda t0
+ jsr sv_done
+ lda level
+ cmp #20
+ beq finale
+ jmp map
+
+zpad: .byte 0
+finale: lda #0
+ sta fin
+ sta bOn
+ jsr off
+ lda #3
+ sta stage
+ jsr loadst
+ lda #3
+ jsr colset
+ jsr on
+ lda #9
+ jsr song
+ lda #<mfi
+ sta sp2
+ lda #>mfi
+ sta sp2+1
+ jsr setmsg
+ lda #32
+ sta light
+ lda #60
+ sta oX
+fi1: inc frm
+ jsr scroll
+ lda #100
+ sta msgT
+ lda tick
+ tay
+ lda sinT,y
+ jsr asr2
+ adc #150
+ sta oY
+ jsr mothfr
+ lda tick
+ and #15
+ bne :+
+ jsr random
+ and #127
+ clc
+ adc #16
+ sta px
+ jsr random
+ and #63
+ clc
+ adc #40
+ sta py
+ lda #24
+ jsr spray
+: jsr frame
+ jsr fired
+ bcc fi1
+ jmp title
+gameover: lda #8
+ jsr song
+ lda #0
+ sta oT
+ lda #<mgo
+ sta sp2
+ lda #>mgo
+ sta sp2+1
+ jsr setmsg
+ jsr sv_hi
+go2: lda #250
+ sta k1w
+: lda #100
+ sta msgT
+ jsr frame
+ lda k1w
+ cmp #180
+ bcs :+
+ jsr fired
+ bcs :++
+: dec k1w
+ bne :--
+: lda #0
+ sta score
+ sta score+1
+ sta score+2
+ jmp map
+.macro M80 l1,l2
+ .local za,zb
+za: .byte l1
+ .res 40-(*-za),0
+zb: .byte l2
+ .res 40-(*-zb),0
+.endmacro
+bfi: M80 "           DIE LEERE","      SIE FRASS SOGAR DEN MOND"
+bnT: .word b1,b2,b3,b4
+b1: M80 "           ARACHNA","         DIE WEBERIN"
+b2: M80 "            NOKTUR","         FROSTFUERST"
+b3: M80 "            STRIX","        DIE GIFTEULE"
+b4: M80 "            UMBRA","     DER ALLES LICHT FRASS"
+mrw: M80 "       DREH DIE ZEIT ZURUECK!","       FEUER ODER L HALTEN"
+mcl: M80 "      EIN STUECK MOND KEHRT","            ZURUECK!"
+mfi: M80 "    DER MOND LEUCHTET WIEDER.","      DANKE, KLEINER FALTER!"
+mgo: M80 "          SPIEL VORBEI","      DAS LICHT IST ERLOSCHEN"

@@ -1,0 +1,20 @@
+name: build
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y cc65 gcc make python3
+      - run: make game
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nachtfalter-ultimate
+          path: |
+            dist/*.prg
+            dist/*.d64

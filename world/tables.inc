@@ -1,0 +1,2 @@
+MOONX=31
+MOONY=50

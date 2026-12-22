@@ -1,0 +1,34 @@
+# Build
+dist/
+*.o
+*.lbl
+*.map
+src/pk
+src/*.bin
+src/*.pkl
+src/main.prg
+src/play.s
+src/aud.s
+src/ptab.inc
+src/aulab.inc
+src/mainlab.inc
+src/*.cfg
+!src/link.cfg
+src/reu.img
+boss/*.bin
+boss/*.prg
+boss/mainlab.inc
+boss/h_head.inc
+world/ov_map.bin
+world/mainlab.inc
+loader/lddrv.bin
+emu/u64
+# C64-ROMs sind urheberrechtlich geschuetzt und gehoeren nicht ins Repo
+roms/
+# Allgemein
+__pycache__/
+.DS_Store
+.vscode/
+.idea/
+*.ppm
+*.wav

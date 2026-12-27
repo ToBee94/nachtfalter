@@ -118,6 +118,9 @@ map_menu: lda #1
  .byte $2c
 map_run: lda #0
  sta mMode
+ lda #<lgmap
+ ldy #>lgmap
+ jsr langd
  lda #0
  sta $d015
  sta un
@@ -1417,7 +1420,7 @@ drawall: jsr undo
  dex
  bpl :-
  TX 0,1,tS
- TX 0,25,tR
+ TX 0,24,tR
  TX 1,1,tL
  TX 1,28,tF
  ldx #0               ; Sterne zaehlen
@@ -1443,9 +1446,9 @@ drawall: jsr undo
  ldx #<(BMP+320+9*8)
  ldy #>(BMP+320+9*8)
  jsr num2
- lda #<(BMP+32*8)
+ lda #<(BMP+31*8)
  sta sp1
- lda #>(BMP+32*8)
+ lda #>(BMP+31*8)
  sta sp1+1
  ldx #2
 : lda svHi,x
@@ -1464,7 +1467,7 @@ drawall: jsr undo
  ldx #7
 : lda #7
  sta $d808,x
- sta $d800+32,x
+ sta $d800+31,x
  dex
  bpl :-
  rts
@@ -1493,10 +1496,6 @@ num2: stx sp1
  jsr dig1
  pla
  jmp dig1
-tS: .byte "STERNE    /60",$ff
-tL: .byte "LEVEL     /20",$ff
-tR: .byte "REKORD",$ff
-tF: .byte "F1 = MENUE",$ff
 unpack: ldy #0
  lda (sp0),y
  beq up9
@@ -1690,16 +1689,6 @@ ty1: sta sp1
 wcol: .byte 13,14,5,10,7
 evTL: .byte <e0,<e1,<e2,<e3,<e4,<e5,<e6,<e7,<e8
 evTH: .byte >e0,>e1,>e2,>e3,>e4,>e5,>e6,>e7,>e8
-evTn: .byte 38,28,33,32,33,31,33,34,33
-e0: .byte $ff
-e1: .byte "FINSTERNIS",$ff
-e2: .byte "STURM",$ff
-e3: .byte "SCHWARM",$ff
-e4: .byte "DIEBE",$ff
-e5: .byte "ZEITNOT",$ff
-e6: .byte "TRAUM",$ff
-e7: .byte "BOEEN",$ff
-e8: .byte "!BOSS!",$ff
 node5: .repeat 21,i
  .byte i/5
  .endrep
@@ -1708,6 +1697,7 @@ nodem: .repeat 21,i
  .endrep
 .include "menu.s"
 .include "names.inc"
+.include "txt_map.inc"
 r40l: .repeat 25,i
  .byte <(i*40)
  .endrep

@@ -21,6 +21,7 @@ zb: .byte l2
  jmp nobj
  jmp spor
  jmp thrd
+ jmp sprache
 nb: .byte 92,92,56,56     ; erster Zeiger der Welt-Sprites
 doC: .byte 5,3,10,8       ; Farbe Hindernis
 feC: .byte 8,3,13,2       ; Farbe Brocken
@@ -271,9 +272,9 @@ uh2: clc
  bcc uh3
  ldx #25
 uh3: stx msg+19
- ldx #3
+ ldx #4
 uh4: lda uhT,x
- sta msg+14,x
+ sta msg+13,x
  dex
  bpl uh4
  lda #55
@@ -284,7 +285,6 @@ uh4: lda uhT,x
  lda #11
  jmp sfx2
 uh9: rts
-uhT: .byte "ZEIT"
 ; ============================================================ Wellen
 ; wPass Bit 0: gespiegelter Durchlauf. Das Level laeuft, bis secs >= lvl+15 (Laenge) ist.
 spawner: lda state
@@ -640,10 +640,6 @@ miniini: lda #1
 mHp: .byte 40,55,70,85
 mCo: .byte 8,3,13,10
 mnT: .word mn1,mn2,mn3,mn4
-mn1: M80 "           HIRSCHKAEFER","       WAECHTER DES WALDES"
-mn2: M80 "            FROSTMOTTE","         KALT UND SCHNELL"
-mn3: M80 "            MOORQUALLE","          VOLLER SPOREN"
-mn4: M80 "           GLUTLIBELLE","        DAS LETZTE FEUER"
 boss0: lda bM
  cmp #1
  beq mini
@@ -936,3 +932,54 @@ bd5: lda bAg
 : lda #0
  sta bOn
  rts
+.include "txt_ext.inc"
+.include "lang.inc"
+; Texte des Moduls und Levelname (LANGLN + 25*level) in der gewaehlten Sprache; der Name kommt mittig nach lvl+16
+sprache: lda #<lgext
+ ldy #>lgext
+ jsr langd
+ lda #<LANGLN
+ sta lnj+2
+ lda #>LANGLN
+ sta lnj+3
+ ldx level
+ beq slo2
+slo1: lda lnj+2
+ clc
+ adc #25
+ sta lnj+2
+ bcc :+
+ inc lnj+3
+: dex
+ bne slo1
+slo2: lda #<lnj
+ ldy #>lnj
+ jsr langd
+ ldx #39
+ lda #0
+: sta lvl+16,x
+ dex
+ bpl :-
+: inx                 ; Laenge
+ lda lnb,x
+ cmp #$ff
+ bne :-
+ stx t0
+ lda #40
+ sec
+ sbc t0
+ lsr
+ tax
+ ldy #0
+: lda lnb,y
+ cmp #$ff
+ beq :+
+ sta lvl+16,x
+ inx
+ iny
+ bne :-
+: rts
+lnj: .word lnb,0
+ .byte $f4
+ .word 25
+lnb: .res 25,0

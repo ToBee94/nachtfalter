@@ -10,6 +10,10 @@ src/main.prg
 src/boot.prg
 src/play.s
 src/ext.s
+src/txt_*.inc
+src/lang.inc
+src/lang?.bin
+world/txt_map.inc
 src/aud.s
 src/ptab.inc
 src/aulab.inc

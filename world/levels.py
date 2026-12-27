@@ -168,7 +168,7 @@ def build():
         nm=l['name'];assert len(nm)<=24
         h=bytes([l['world'],l['song'] or l['world']+2,l['speed'],l['flags'],*l['ev'],l['pal'],l['limit'],l['light'],l['hp'],l['fire'],(g*3+3)//4,len(l['w']),LEN[i]])
         w=b''.join(bytes([a,b,c,d,e&255,f]) for a,b,c,d,e,f in l['w'])+b'\xff'
-        d=h+nm.center(40).encode()+w;assert len(d)<=256,(nm,len(d))
+        d=h+bytes(40)+w;assert len(d)<=256,(nm,len(d))
         assert i==20 or 60<=dur<=100,(nm,dur)
         print(f'{i:2d} {l["world"]+1}   {dur:5.1f}s {mx:3d} {st:4.1f} {len(d):4d} {g:3d}   {nm} (roh {raw:.0f}s)')
         out+=d.ljust(256,b'\0')
@@ -178,10 +178,8 @@ def build():
     c+='LV_NAME=16\nLV_WAVE=56\nLF_BOSS=1\nLF_BONUS=2\nLF_TIME=4\nLF_FINAL=8\nLF_MINI=32\n'
     for i,n in enumerate('NONE DARK STORM SWARM THIEVES TIME DREAM GUST'.split()): c+=f'EV_{n}={i}\n'
     open('levels.inc','w').write(c)
-    s='; erzeugt von levels.py: Namen fuer die Karte\nlnL: .byte '+','.join(f'<ln{i}' for i in range(21))+'\nlnH: .byte '+','.join(f'>ln{i}' for i in range(21))+'\n'
-    for i,l in enumerate(L): s+=f'ln{i}: .byte "{l["name"]}",$ff\n'
+    s='; erzeugt von levels.py: Zeiger auf die Namen (Texte: ../src/lang.py)\nlnL: .byte '+','.join(f'<ln{i}' for i in range(21))+'\nlnH: .byte '+','.join(f'>ln{i}' for i in range(21))+'\n'
     s+='wnL: .byte '+','.join(f'<wn{i}' for i in range(5))+'\nwnH: .byte '+','.join(f'>wn{i}' for i in range(5))+'\n'
-    for i,n in enumerate(WORLDS+["JENSEITS DER NACHT"]): s+=f'wn{i}: .byte "{n}",$ff\n'
     s+='lvEv: .byte '+','.join(str(l['ev'][0]) for l in L)+'\n'
     open('names.inc','w').write(s)
 build()

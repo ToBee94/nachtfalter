@@ -18,6 +18,7 @@ ovin: lda #2
  lda #>black
  sta stgrad+1
  jsr on
+ jsr wahl
  lda #0
  jsr au_song
  lda #3
@@ -78,7 +79,7 @@ in3: stx sfsx2          ; Buchstabe fuer Buchstabe
  inx
  cpx #15
  bne in3
- TXT 17,14,tprae
+ TXT 17,12,tprae
  lda #70
  jsr wait
  bcs in9
@@ -98,7 +99,6 @@ one: .byte 0,$ff
 eyS: .byte 3,40,2,5,1,5,0,45,2,4,3,5,0,20,255
 black: .res 112,0
 studio: .byte "KAUZBAU STUDIOS"
-tprae: .byte "PRAESENTIERT",$ff
 story: jsr off
  jsr cls
  jsr clrobj
@@ -196,10 +196,178 @@ stmv: lda oX
 srow: .byte 5,7,9,11,14,17,19
 stL: .byte <s1,<s2,<s3,<s4,<s5,<s6,<s7
 stH: .byte >s1,>s2,>s3,>s4,>s5,>s6,>s7
-s1: .byte "DER MOND IST ZERBROCHEN.",$ff
-s2: .byte "VIER WAECHTER HUETEN DIE SCHERBEN",$ff
-s3: .byte "UND ALLES LIEGT IM DUNKELN.",$ff
-s4: .byte "NUR DEIN LICHT ZEIGT DIR DIE WELT.",$ff
-s5: .byte "DOCH DU KANNST NOCH MEHR:",$ff
-s6: .byte "DU FLIEGST DURCH DIE ZEIT ZURUECK",$ff
-s7: .byte "UND KAEMPFST NEBEN DIR SELBST.",$ff
+; ============================================================ Sprachauswahl
+; Der Falter fliegt zur gewaehlten Zeile. Danach: Paket nach $A000 entpacken, ins REU $F4:0000, Texte holen
+wahl: TXT 3,9,wT1
+ TXT 5,13,wT2
+ TXT 22,9,wT3
+ ldx #3
+ lda #11
+ jsr rowcol
+ ldx #5
+ lda #11
+ jsr rowcol
+ ldx #22
+ lda #11
+ jsr rowcol
+ ldx #LANGN-1
+wa1: stx sfsx2
+ lda laL,x
+ sta sp2
+ lda laH,x
+ sta sp2+1
+ txa
+ asl
+ adc #9
+ tax
+ ldy #17
+ jsr textat
+ ldx sfsx2
+ dex
+ bpl wa1
+ lda svOpt
+ cmp #LANGN
+ bcc :+
+ lda #0
+: sta wsel
+ asl
+ asl
+ asl
+ asl
+ adc #116
+ sta wy
+ lda #1
+ sta oT
+ lda #0
+ sta oX
+ sta oXl
+wa2: ldx #LANGN-1       ; Farben: Auswahl leuchtet
+wa3: stx sfsx2
+ lda #12
+ cpx wsel
+ bne :+
+ lda tick
+ lsr
+ lsr
+ and #7
+ tay
+ lda wcy,y
+: pha
+ txa
+ asl
+ adc #9
+ tax
+ pla
+ jsr rowcol
+ ldx sfsx2
+ dex
+ bpl wa3
+ lda oX             ; Falter gleitet herein und zur Zeile
+ cmp #63
+ bcs :+
+ adc #3
+ sta oX
+: lda wsel
+ asl
+ asl
+ asl
+ asl
+ adc #116
+ cmp wy
+ beq wa5
+ bcc wa4
+ inc wy
+ inc wy
+ bne wa5
+wa4: dec wy
+ dec wy
+wa5: lda tick
+ asl
+ asl
+ tay
+ lda sinT,y
+ jsr asr3
+ cmp #$80
+ ror
+ cmp #$80
+ ror
+ clc
+ adc wy
+ sta oY
+ lda #0
+ sta tilt
+ jsr mothfr
+ lda #1
+ jsr wait
+ bcs wa9
+ lda joyO
+ eor #$ff
+ and joy
+ lsr
+ bcc wa6
+ lda wsel
+ bne *+5
+ jmp wa2
+ dec wsel
+ bcs wa7
+wa6: lsr
+ bcs :+
+ jmp wa2
+: lda wsel
+ cmp #LANGN-1
+ bcs wa8
+ inc wsel
+wa7: lda #7
+ jsr sfx
+wa8: jmp wa2
+wa9: lda #5
+ jsr sfx
+ lda wsel
+ cmp svOpt
+ beq :+
+ sta svOpt
+ jsr sv_store
+: lda wsel           ; Tabellenplatz 15 + Sprache
+ asl
+ adc wsel
+ asl
+ adc #90
+ tax
+ jsr unpk
+ ldx #6
+: lda wdm,x
+ sta $df02,x
+ dex
+ bpl :-
+ inx
+ stx $df09
+ stx $df0a
+ lda #$90
+ sta $df01
+ lda #<lgmain
+ ldy #>lgmain
+ jsr langd
+ lda #<lgintro
+ ldy #>lgintro
+ jsr langd
+ lda #25
+ jsr wait
+ jsr clrobj
+ jsr cls
+ lda #1
+ sta nolit
+ rts
+wdm: .word $a000,0
+ .byte $f4
+ .word LANGLEN
+wsel: .byte 0
+wy: .byte 0
+wcy: .byte 7,7,1,1,1,7,7,10
+wT1: .byte "SPRACHE  LANGUAGE  LANGUE",$ff
+wT2: .byte "IDIOMA  LINGUA",$ff
+wT3: .byte "JOYSTICK 2   /   W S + J ",$ff
+.include "lang.inc"
+ LANGTAB
+laL: .byte <lz0,<lz1,<lz2,<lz3,<lz4
+laH: .byte >lz0,>lz1,>lz2,>lz3,>lz4
+.include "txt_intro.inc"

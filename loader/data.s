@@ -58,18 +58,17 @@ pr: lda txt,x
  inx
  bne pr
 : rts
-txt: .byte $93,$8e,$08,$0d,$0d,$9e,"  N A C H T F A L T E R",$0d,$0d,$9a,"  DATEN"
+txt: .byte $93,$8e,$08,$0d,$0d,$9e,"  N A C H T F A L T E R",$0d,$0d,$9a,"  DATEN / DATA"
 .if NPRG>1
- .byte " TEIL ",'0'+IPRG," VON ",'0'+NPRG
+ .byte " ",'0'+IPRG,"/",'0'+NPRG
 .endif
  .byte $0d,$0d,0
-tok: .byte $99,"  LIEGEN JETZT IM SPEICHER (REU).",$0d,$0d,$05
+tok: .byte $99,"  JETZT IM REU / STORED IN REU",$0d,$0d,$05
 .if NPRG>1
- .byte "  NACH ALLEN ",'0'+NPRG," TEILEN DAS HAUPT-",$0d,"  PROGRAMM STARTEN: NACHTFALTER",0
-.else
- .byte "  JETZT DAS HAUPTPROGRAMM STARTEN:",$0d,"  NACHTFALTER",0
+ .byte "  NACH TEIL 1-",'0'+NPRG," / AFTER PART 1-",'0'+NPRG,":",$0d
 .endif
-tno: .byte $96,"  KEINE 16 MB REU GEFUNDEN!",$0d,"  F2: RAM EXPANSION UNIT EINSCHALTEN",0
+ .byte "  NACHTFALTER STARTEN / RUN",0
+tno: .byte $96,"  KEINE REU / NO REU FOUND!",$0d,"  F2: RAM EXPANSION UNIT, 16 MB",0
  .assert *-txt < 256, error, "text too long"
 seg: SEGTAB
  .incbin "pay.bin"

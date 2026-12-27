@@ -20,6 +20,7 @@ xbhit=$A009
 xobj=$A00C
 xspor=$A00F
 xthrd=$A012
+xlang=$A015
 NP=144
 NDSP=20
 .segment "HDR"

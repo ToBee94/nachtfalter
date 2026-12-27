@@ -56,6 +56,11 @@ Etwa jeder achte Abschuss lässt eine Kapsel fallen. In Bosskämpfen fliegt Nach
 | B | Lichtblitz: räumt den Bildschirm |
 | L | Extraleben und volle Zeitleiste |
 
+## Sprachen
+
+Alle Texte stehen in `src/lang.py`, je Eintrag fünf Fassungen. Die Längen werden beim Bauen geprüft.
+Das Spiel entpackt die gewählte Sprache ins REU und lädt je Programmteil nur seinen Textblock.
+
 ## Bauen
 
 Benötigt: [cc65](https://cc65.github.io) (ca65, ld65), gcc, make, Python 3.

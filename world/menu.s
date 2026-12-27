@@ -373,10 +373,6 @@ wide: sta k2
 dbl: .byte $00,$03,$0c,$0f,$30,$33,$3c,$3f,$c0,$c3,$cc,$cf,$f0,$f3,$fc,$ff
 wrow: .byte 0
 m0: .byte "NACHTFALTER",$ff
-m1: .byte "SPIELEN",$ff
-m2: .byte "SPEICHERN",$ff
-m3: .byte "LADEN",$ff
-m4: .byte "CODE EINGEBEN",$ff
 ; ---- Diskette: msel 1 sichern, 2 laden
 mdisk: lda msel
  cmp #2
@@ -411,7 +407,9 @@ mdisk: lda msel
  lda #4
  sta dkerr
  bne mdE
-md4: lda svT+25       ; besseren Rekord behalten
+md4: lda svT+28       ; Sprache bleibt, besseren Rekord behalten
+ sta svOpt
+ lda svT+25
  cmp svHi
  lda svT+26
  sbc svHi+1
@@ -482,13 +480,6 @@ mpos: ldy node          ; Falter sitzt nach dem Menue am (neuen) Knoten
 hmx: .byte 0
 hmy: .byte 0
 hmf: .byte 0
-d0: .byte "SPEICHERE...",$ff
-d1: .byte "LADE...",$ff
-d2: .byte "GESPEICHERT.",$ff
-d3: .byte "GELADEN.",$ff
-d4: .byte "KEIN LAUFWERK",$ff
-d5: .byte "ABGEBROCHEN",$ff
-d6: .byte "DATEI IST BESCHAEDIGT",$ff
 svT: .res 32,0
 ; ---- Code eingeben: 4 x 8 Zeichen, darunter LOESCHEN / ZURUECK
 codein: jsr box
@@ -704,10 +695,6 @@ ci9: ldx #8
  bne :-
  lda node
  rts
-c0: .byte "CODE EINGEBEN",$ff
-c1: .byte "LOESCHEN      ZURUECK",$ff
-c2: .byte "FALSCHER CODE",$ff
-c3: .byte "WILLKOMMEN ZURUECK!",$ff
 cdots: .byte ". . . . . . . . . . . . ",$ff
 msel: .byte 0
 joyE: .byte 0

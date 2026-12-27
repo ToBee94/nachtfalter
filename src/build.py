@@ -25,11 +25,13 @@ def asm(src,obj,args=''):
             open(f,'w').write('\n'.join(L))
 def labels(p): return {m[1]:int(m[0],16) for m in re.findall(r'al 00([0-9A-F]{4}) \.(\S+)',open(p).read())}
 os.makedirs('../dist/loader',exist_ok=True)
+import lang
+LB=lang.make('.')
 # --- Klang nach $E000
 open('aud.s','w').write('.segment "ZEROPAGE"\n.segment "CODE"\n.include "audio.s"\n.segment "RODATA"\nfont: .incbin "font.bin"\nhudg: .incbin "hud.bin"\n.repeat 64,i\n.charmap 32+i,i\n.endrepeat\n'+open('extras.inc').read())
 open('aud.cfg','w').write('MEMORY { ZP: start=$F2,size=6; A: start=$E000,size=$1FE0,file="aud.bin"; }\nSEGMENTS { ZEROPAGE: load=ZP,type=zp; CODE: load=A,type=rw; RODATA: load=A,type=ro; }\n')
 asm('aud.s','aud.o');rc,o=run(f'{CA}ld65 -C aud.cfg aud.o -o aud.bin -Ln aud.lbl');assert not rc,o
-A=labels('aud.lbl');open('aulab.inc','w').write('\n'.join(f'{k}=${v:04X}' for k,v in A.items() if k in('au_init','au_song','au_sfx','au_tick','au_out','au_state','au_state_end','au_layer','au_low','font','hudg','capL','capM','capR','pwX'))+'\n')
+A=labels('aud.lbl');open('aulab.inc','w').write('\n'.join(f'{k}=${v:04X}' for k,v in A.items() if k in('au_init','au_song','au_sfx','au_tick','au_out','au_state','au_state_end','au_layer','au_low','font','hudg','capL','capM','capR'))+'\n')
 # --- Daten packen (Reihenfolge = Tabellenindex)
 stub=lambda n,l:rd(G+n) or bytes(l)
 T=bytearray(rd(G+'title.bin'));lg=rd(G+'logo.bin')
@@ -37,6 +39,7 @@ for i,v in enumerate(lg):
     if v: T[0x3600+i]=v
 items=[(rd('aud.bin'),0xE000,0),(rd(G+'sprites.bin'),0x4400,0)]+[(rd(G+f'stage{n}.bin'),0x8000,1) for n in(1,2,3,4)]+[(bytes(T),0x8000,0)]
 items+=[(rd('../world/ov_map.bin') or rd('ov_map.bin') or bytes(16),0x8000,1),(rd('../boss/ov_boss.bin') or bytes(16),0x8000,1),(rd('ov_intro.bin') or bytes(16),0x8000,1),(rd('ov_ext.bin') or bytes(16),0xA000,1)]+[(rd(G+f'set{n}.bin'),(0x5700,0x5700,0x4E00,0x4E00)[n],1) for n in range(4)]
+items+=[(b,0xA000,1) for b in LB]       # Sprachen
 import hashlib,pickle
 C=pickle.load(open('cache.pkl','rb')) if os.path.exists('cache.pkl') else {}
 blob=[b'',rd('../world/levels.bin')];tab=[]
@@ -48,7 +51,7 @@ for i,(d,a,w) in enumerate(items):
     else: n=len(blob[1]);tab.append((n&0xffff,0xF3+(n>>16),a))
     print(i,len(d),'->',len(p));blob[w]+=p
 pickle.dump(C,open('cache.pkl','wb'))
-print('Hauptteil',len(blob[0]),'von',0x9000,'Datenpaket',len(blob[1]));assert len(blob[0])<=0x8000
+print('Hauptteil',len(blob[0]),'von',0x9000,'Datenpaket',len(blob[1]));assert len(blob[0])<=0x8000 and len(blob[1])<=0x10000
 open('t.dat' if os.environ.get('NOLD') else '../dist/nfdata.bin','wb').write(blob[1])
 open('ptab.inc','w').write('ptab:\n'+''.join(f' .word ${s:04X},${a:04X}\n .byte ${b:02X},0\n' for s,b,a in tab))
 sys.path.insert(0,'../loader');import ldtool,mkdisk

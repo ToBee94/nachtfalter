@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.4.0 - 2026-12-27
+### Neu
+- Fünf Sprachen: Deutsch, Englisch, Französisch, Spanisch, Italienisch. Auswahl vor dem Intro, die letzte Wahl ist vorausgewählt
+- Echte Umlaute und Akzentzeichen im Zeichensatz
+
+### Behoben
+- Lebensanzeige ragte rechts heraus
+
 ## 1.3.1 - 2026-12-27
 - Das Studio heißt jetzt Kauzbau Studios
 

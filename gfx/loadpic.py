@@ -99,7 +99,7 @@ def text(s,row,c):
                 if font[(ord(ch)-32)*8+k]>>(6-2*q)&3: img[row*8+k,(x0+i)*4+q]=c
 for i in range(1,40,2):                             # Laternen
     x=i*4+1;img[193:195,x:x+2]=7;img[195,x:x+2]=8
-for a,b,c in((3,'ULTIMATE',3),(14,'DAS LICHT KEHRT ZURUECK',15)):
+for a,b,c in((3,'ULTIMATE',3),(22,'KAUZBAU STUDIOS',15)):
     for i,ch in enumerate(b):
         for k in range(8):
             for q in range(4):

@@ -88,6 +88,21 @@ wait: sta k0w
 : rts
 k0w: .byte 0
 k1w: .byte 0
+; ---- Sprache: Auftrag A/Y (C64-Adresse, REU-Adresse, Laenge) aus dem Sprachblock $F4:0000 holen
+langd: sta sp0
+ sty sp0+1
+ ldy #6
+: lda (sp0),y
+ sta $df02,y
+ dey
+ bpl :-
+ iny
+ sty $df09
+ sty $df0a
+ lda #$91
+ sta $df01
+ rts
+.include "txt_main.inc"
 ; ------------------------------------------------------------ Intro
 asr3: cmp #$80
  ror
@@ -257,10 +272,6 @@ ti3: txa
 ttS: .byte 0
 ttl0: .byte <tt1,<tt2,<tt3,<tt4
 tth0: .byte >tt1,>tt2,>tt3,>tt4
-tt1: .byte "        FEUER ODER J = STARTEN          ",$ff
-tt2: .byte "  FLIEGEN: JOYSTICK 2 ODER W A S D      ",$ff
-tt3: .byte "  L HALTEN = ZEIT ZURUECKDREHEN         ",$ff
-tt4: .byte "  LICHT VOLL: LEERTASTE = LICHTNOVA     ",$ff
 auCur: .byte 0
 song: sta auCur
  jmp au_song
@@ -435,10 +446,6 @@ dig: stx t4
  jsr adv8
  ldx t4
  rts
-hS1: .byte "PUNKTE",$ff
-hS2: .byte "REKORD",$ff
-hS3: .byte "LICHT",$ff
-hS4: .byte "ZEIT",$ff
 hud: lda ttl
  beq :+
  rts
@@ -450,8 +457,8 @@ hud: lda ttl
  cmp #2
  bne :+
  jmp hu2
-: AT 1,31
- ldx #0             ; Leben
+: AT 1,30
+ ldx #0             ; Leben (schliesst rechts mit dem Rekord ab)
 : lda #H_LIFE
  cpx lives
  bcc :+
@@ -608,6 +615,7 @@ newstage: jsr off
  clc
  adc #9
  jsr loadst
+ jsr xlang
  lda stage
  jsr colset
  lda #0
@@ -638,8 +646,6 @@ newstage: jsr off
  jsr clrmsg
  ldy #39
 : lda lvl+16,y
- sec
- sbc #32
  sta msg,y
  dey
  bpl :-
@@ -1722,13 +1728,4 @@ za: .byte l1
 zb: .byte l2
  .res 40-(*-zb),0
 .endmacro
-bfi: M80 "           DIE LEERE","      SIE FRASS SOGAR DEN MOND"
 bnT: .word b1,b2,b3,b4
-b1: M80 "           ARACHNA","         DIE WEBERIN"
-b2: M80 "            NOKTUR","         FROSTFUERST"
-b3: M80 "            STRIX","        DIE GIFTEULE"
-b4: M80 "            UMBRA","     DER ALLES LICHT FRASS"
-mrw: M80 "       DREH DIE ZEIT ZURUECK!","       FEUER ODER L HALTEN"
-mcl: M80 "      EIN STUECK MOND KEHRT","            ZURUECK!"
-mfi: M80 "    DER MOND LEUCHTET WIEDER.","      DANKE, KLEINER FALTER!"
-mgo: M80 "          SPIEL VORBEI","      DAS LICHT IST ERLOSCHEN"

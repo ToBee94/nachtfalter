@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.3.1 - 2026-12-27
+- Das Studio heißt jetzt Kauzbau Studios
+
 ## 1.3.0 - 2026-12-22
 ### Neu
 - Animiertes Ladebild: Der Falter ist die Fortschrittsanzeige und bringt die Farben zurück

@@ -76,7 +76,7 @@ in3: stx sfsx2          ; Buchstabe fuer Buchstabe
  bcs in9
  ldx sfsx2
  inx
- cpx #16
+ cpx #15
  bne in3
  TXT 17,14,tprae
  lda #70
@@ -97,7 +97,7 @@ sfsx2: .byte 0
 one: .byte 0,$ff
 eyS: .byte 3,40,2,5,1,5,0,45,2,4,3,5,0,20,255
 black: .res 112,0
-studio: .byte "KAUZWERK STUDIOS"
+studio: .byte "KAUZBAU STUDIOS"
 tprae: .byte "PRAESENTIERT",$ff
 story: jsr off
  jsr cls

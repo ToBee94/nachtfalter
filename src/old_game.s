@@ -1409,7 +1409,7 @@ intro: jsr clrobj
  bcs iskip
  inc twk
  lda twk
- cmp #16
+ cmp #15
  bne :-
  PR 17,14,3,"PRAESENTIERT"
  lda #60
@@ -1543,7 +1543,7 @@ stL: .byte <s1,<s2,<s3,<s4,<s5,<s6,<s7
 stH: .byte >s1,>s2,>s3,>s4,>s5,>s6,>s7
 stM: .byte 255,3,2,1,0,255,255
 rowA: .word SCRN+9*40+5,SCRN+10*40+5,SCRN+11*40+5,SCRN+12*40+5,SCRN+14*40+5,SCRN+16*40+5,SCRN+17*40+5
-studio: .byte "KAUZWERK STUDIOS"
+studio: .byte "KAUZBAU STUDIOS"
 s1: .byte "ES WAR EINMAL EIN MOND...",$ff
 s2: .byte "BIS VIER WAECHTER DER TIEFE",$ff
 s3: .byte "SEIN LICHT ZERBRACHEN",$ff
@@ -1743,7 +1743,7 @@ sc2: lda scrX2
  ora #$10
  sta scrX
  rts
-sctx: .byte "JOYSTICK IN PORT 2 ODER W A S D + J ...  LEERTASTE ODER K = LICHTNOVA BEI VOLLER LEISTE ...  SAMMLE LICHT, ES IST WAFFE UND SCHILD ZUGLEICH ...  HOL DEN MOND ZURUECK!  ...  KAUZWERK STUDIOS 2026        ",$ff
+sctx: .byte "JOYSTICK IN PORT 2 ODER W A S D + J ...  LEERTASTE ODER K = LICHTNOVA BEI VOLLER LEISTE ...  SAMMLE LICHT, ES IST WAFFE UND SCHILD ZUGLEICH ...  HOL DEN MOND ZURUECK!  ...  KAUZBAU STUDIOS 2026        ",$ff
 ; ------------------------------------------------------------ HUD
 hudhi: PR 0,1,3,"PUNKTE"
  PR 0,25,3,"REKORD"
@@ -3338,7 +3338,7 @@ finale: jsr clrobj
  jsr songon
  PR 3,3,1,"DER MOND LEUCHTET WIEDER."
  PR 5,3,7,"DANKE, KLEINER FALTER."
- PR 7,3,3,"EIN SPIEL VON KAUZWERK STUDIOS"
+ PR 7,3,3,"EIN SPIEL VON KAUZBAU STUDIOS"
  jsr moth
  lda #80
  sta oX

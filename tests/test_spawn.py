@@ -2,7 +2,7 @@
 from harness import *
 import sys
 mkreu();ok=True
-for lv in map(int,sys.argv[1:] or ['0','6','12']):
+for lv in map(int,sys.argv[1:] or ['0','6','12','21','26','31','36']):
     fr=range(560,2300,3);m=[]
     for f in fr: m+=[f"{L['oT']:x}:20@{f}",f"{L['oX']:x}:20@{f}",f"{L['evS']:x}:192@{f}"]
     o,d=run(2320,m,level(lv));M=mems(o);first=[];bad=n=0;prev=[0]*20

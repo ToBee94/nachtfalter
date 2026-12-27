@@ -14,7 +14,9 @@ sfx: stx sfsx
  rts
 sfsx: .byte 0
 sfsy: .byte 0
-loadst: ; A = 0-4 Landschaft, 5 = Logo nach $C800-Puffer nicht benutzt
+; A: 0-7 Landschaft der Welt, 8 Titel, 9 Karte, 10 Endkampf, 11 Intro, 12 Zusatzmodul, 13-20 Sprites der Welt,
+; 21-22 Bosse der Welten 5/6, 23-27 Sprachen, 28 Leveldaten, 29 Musik Karte 2, 30-33 Kartenbilder
+loadst:
  asl
  sta t0
  asl
@@ -126,16 +128,16 @@ mothfr: lda tick
  jsr loadst
 .endmacro
 intro: jsr off
- IDXSEL 7
+ IDXSEL 11
  jsr $8000
  jmp title
 ; ------------------------------------------------------------ Titel
 title: jsr off
  jsr cls
  jsr clrobj
- lda #4
+ lda #8
  jsr loadst
- lda #4
+ lda #8
  jsr colset
  ldx #36            ; Logo hinter den Himmel legen
  jsr logoput
@@ -548,7 +550,7 @@ map: jsr off
  jsr song
 : lda #0
  sta fin
- IDXSEL 5
+ IDXSEL 9
  jsr $8000
  sta level
  sta $df05         ; Leveldaten: eine Seite aus dem REU
@@ -560,7 +562,7 @@ map: jsr off
  sta $df0a
  lda #>lvl
  sta $df03
- lda #LVBANK
+ lda #$f7
  sta $df06
  lda #1
  sta $df08
@@ -607,14 +609,35 @@ newstage: jsr off
  sta limit
  lda stage
  jsr loadst
- lda #8            ; Zusatzmodul und Sprites der Welt
+ lda #12           ; Zusatzmodul und Sprites der Welt
  jsr loadst
  ldx #6
  jsr unpk
  lda stage
  clc
- adc #9
+ adc #13
  jsr loadst
+ lda stage         ; Bosse der Welten 5 und 6
+ and #$fe
+ cmp #4
+ bne :+
+ lda stage
+ clc
+ adc #17
+ jsr loadst
+: ldx #0            ; Musiksatz
+ lda stage
+ cmp #4
+ bcc :+
+ ldx #186
+: cpx auSet
+ beq :+
+ stx auSet
+ sei
+ jsr unpk
+ jsr au_init
+ cli
+:
  jsr xlang
  lda stage
  jsr colset
@@ -799,7 +822,7 @@ sfx2: ldx #128
  jmp au_sfx
 ; ---- Endkampf: Overlay mit eigener Zeichenroutine
 finini: jsr off
- IDXSEL 6
+ IDXSEL 10
  lda #1
  sta fin
  lda #0
@@ -1638,7 +1661,7 @@ sc1: inc frm
  lda t0
  jsr sv_done
  lda level
- cmp #20
+ cmp #40
  beq finale
  jmp map
 
@@ -1728,4 +1751,3 @@ za: .byte l1
 zb: .byte l2
  .res 40-(*-zb),0
 .endmacro
-bnT: .word b1,b2,b3,b4

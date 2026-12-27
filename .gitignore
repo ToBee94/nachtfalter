@@ -15,6 +15,7 @@ src/lang.inc
 src/lang?.bin
 world/txt_map.inc
 src/aud.s
+src/aud2.lbl
 src/ptab.inc
 src/aulab.inc
 src/mainlab.inc

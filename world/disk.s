@@ -93,7 +93,7 @@ dk_go: sta dkop
  lda $90
  bne dkwf
  iny
- cpy #32
+ cpy #SVN
  bne :-
 dkwf: jsr $ffcc
  lda #2
@@ -107,7 +107,7 @@ dkwf: jsr $ffcc
  jsr dkread
  cmp #20
  bcs dkfail
- ldx #31
+ ldx #SVN-1
 : lda dkbuf,x
  cmp svb,x
  bne dkbad
@@ -141,7 +141,9 @@ dkload: lda #nR2-nR
 : cmp #20
  bcs dkfail
  lda dkn
- cmp #32
+ cmp #SVN
+ beq dkend
+ cmp #32            ; Stand bis Version 1.4
  beq dkend
 dkbad: lda #4
  .byte $2c
@@ -250,7 +252,7 @@ dkopen: jsr $ffbd
  jsr $ffc0
  bcs dkab
  rts
-; Datei lesen (hoechstens 32 Byte) -> dkbuf, dkn; A = Fehlernummer
+; Datei lesen (hoechstens SVN Byte) -> dkbuf, dkn; A = Fehlernummer
 dkread: jsr dkopen
  jsr dkstat
  cmp #20
@@ -267,7 +269,7 @@ dkread: jsr dkopen
  inc dkn
  lda $90
  bne :+
- cpx #31
+ cpx #SVN-1
  bne :-
 : jsr $ffcc
  lda #2
@@ -303,4 +305,4 @@ dkerr: .byte 0
 dkdev: .byte 8
 dkn: .byte 0
 dkst: .res 40,0
-dkbuf: .res 32,0
+dkbuf: .res SVN,0

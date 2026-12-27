@@ -1,8 +1,8 @@
 ; ============================================================ menu.s - Menue und Code-Eingabe
 BXX=7                 ; Fenster in Zellen
-BXY=5
+BXY=4
 BXW=26
-BXH=15
+BXH=17
 .macro MT row,adr
  lda #<(adr)
  ldy #>(adr)
@@ -161,7 +161,7 @@ mtext: sta sp2
 ; ---- Hauptmenue
 menu: lda #9
  jsr sfx
- lda node
+ jsr gnode
  sta svNode
  lda mx
  sta hmx
@@ -173,20 +173,20 @@ menu: lda #9
  sta msel
  sta mtyp
 mn0: jsr box
- MT 6,m0
- MT 9,m1
- MT 11,m2
- MT 13,m3
- MT 15,m4
+ MT 5,m0
+ MT 7,m1
+ MT 9,m2
+ MT 11,m3
+ MT 13,m4
  jsr mcode
- ldx #6
+ ldx #5
  lda #7
  jsr mcol
 mn1: ldx #3
 : stx k6
  txa
  asl
- adc #9
+ adc #7
  tax
  lda #12
  ldy k6
@@ -209,7 +209,7 @@ mn1: ldx #3
  asl
  asl
  asl
- adc #123
+ adc #107
  jsr gly
  jsr mframe
  jsr edge
@@ -286,15 +286,44 @@ gly: ldx #my-mx
  adc mx,x
  sta mx,x
 : rts
-; Zeile 17: der aktuelle Code in breiter Schrift
-mcode: jsr cd_enc
- lda #17
- sta wrow
- lda #12
+; Zeilen 15 und 17: der aktuelle Code in breiter Schrift
+mcode: MT 15,e0
+ MT 17,e0
+ jsr cd_enc
+ lda cdL
  sta cn
-; cn Zeichen aus cdS in Zeile wrow, Dreiergruppen farbig getrennt
+ lda #15
+ sta wrow
+; cn Zeichen aus cdS ab Zeile wrow, 12 je Zeile, Dreiergruppen farbig getrennt
 wcode: ldx wrow
- jsr mrowc
+ jsr wcf
+ ldx wrow
+ inx
+ inx
+ jsr wcf
+ ldx #0
+: cpx cn
+ beq :++
+ stx k7
+ ldy wrow
+ txa
+ cmp #12
+ bcc :+
+ sbc #12
+ iny
+ iny
+: sty wrw
+ asl
+ adc #BXX+1
+ tay
+ lda cdS,x
+ ldx wrw
+ jsr wide
+ ldx k7
+ inx
+ bne :--
+: rts
+wcf: jsr mrowc
  ldy #24
 : lda #3
  cpy #9
@@ -305,21 +334,8 @@ wcode: ldx wrow
 : sta (sp1),y
  dey
  bne :--
- ldx #0
-: cpx cn
- beq :+
- stx k7
- txa
- asl
- adc #BXX+1
- tay
- lda cdS,x
- ldx wrow
- jsr wide
- ldx k7
- inx
- bne :-
-: rts
+ rts
+wrw: .byte 0
 ; breites Zeichen A (0-31) in Zeile X, Spalte Y
 wide: sta k2
  asl
@@ -377,10 +393,10 @@ m0: .byte "NACHTFALTER",$ff
 mdisk: lda msel
  cmp #2
  bne :+
- MT 18,d1
+ MT 19,d1
  jmp :++
-: MT 18,d0
-: ldx #18
+: MT 19,d0
+: ldx #19
  lda #7
  jsr mcol
  jsr mframe
@@ -394,42 +410,40 @@ mdisk: lda msel
  lda msel
  cmp #2
  bne mdS
- ldx #31              ; geladenen Stand pruefen
+ ldx #SVN-1           ; geladenen Stand pruefen
 : lda svb,x
  sta svT,x
  lda dkbuf,x
  sta svb,x
  dex
  bpl :-
+ jsr altneu
  jsr sv_chk
  bcs md4
  jsr mback
  lda #4
  sta dkerr
  bne mdE
-md4: lda svT+28       ; Sprache bleibt, besseren Rekord behalten
+md4: lda svT+48       ; Sprache bleibt, besseren Rekord behalten
  sta svOpt
- lda svT+25
+ lda svT+45
  cmp svHi
- lda svT+26
+ lda svT+46
  sbc svHi+1
- lda svT+27
+ lda svT+47
  sbc svHi+2
  bcc :+
  ldx #2
-md5: lda svT+25,x
+md5: lda svT+45,x
  sta svHi,x
  dex
  bpl md5
 : jsr sv_store
- lda svNode
- sta node
- jsr access
- jsr mpos
- MT 18,d3
- jmp mdG
-mdS: MT 18,d2
-mdG: ldx #18
+ MT 19,d3
+ jsr mdG
+ jmp neustart
+mdS: MT 19,d2
+mdG: ldx #19
  lda #13
  jmp mcol
 mdE: lda dkerr
@@ -447,23 +461,70 @@ mdE: lda dkerr
  bne :-
 : lda #$ff
  sta dkst,x
- MT 18,dkst
+ MT 19,dkst
  jmp mdR
 : cmp #1
  bne :+
- MT 18,d4
+ MT 19,d4
  jmp mdR
 : cmp #3
  bne :+
- MT 18,d5
+ MT 19,d5
  jmp mdR
-: MT 18,d6
+: MT 19,d6
 mdR: lda #4
  jsr sfx
- ldx #18
+ ldx #19
  lda #10
  jmp mcol
-mback: ldx #31
+neustart: ldx #50        ; Meldung kurz zeigen, dann die Karte mit dem neuen Stand aufbauen
+: txa
+ pha
+ jsr mframe
+ pla
+ tax
+ dex
+ bne :-
+ jsr dunkel
+ ldx msp
+ txs
+ lda #0
+ sta mMode
+ jmp mapneu
+; Stand bis 1.4 (NFU1: 21 Level, 32 Byte) in svb umwandeln
+altneu: lda svb+3
+ cmp #17             ; '1' als ASCII-32
+ beq :+
+ cmp #'1'+32
+ bne anx
+: ldx #29
+ jsr sv_sumx
+ cmp svb+30
+ bne anx
+ cpy svb+31
+ bne anx
+ ldx #SVN-3
+ lda #0
+: sta svb,x
+ dex
+ cpx #23
+ bne :-
+ ldx #2              ; Rekord stand bei 25-27
+: lda dkbuf+25,x
+ sta svHi,x
+ dex
+ bpl :-
+ lda dkbuf+29
+ cmp #20
+ bcc :+
+ lda #19
+: sta svNode
+ inc svb+3
+ jsr sv_sum
+ sta svC
+ sty svC+1
+anx: rts
+mback: ldx #SVN-1
 : lda svT,x
  sta svb,x
  dex
@@ -480,15 +541,15 @@ mpos: ldy node          ; Falter sitzt nach dem Menue am (neuen) Knoten
 hmx: .byte 0
 hmy: .byte 0
 hmf: .byte 0
-svT: .res 32,0
+svT: .res SVN,0
 ; ---- Code eingeben: 4 x 8 Zeichen, darunter LOESCHEN / ZURUECK
 codein: jsr box
- MT 6,c0
- MT 18,c1
- ldx #6
+ MT 5,c0
+ MT 19,c1
+ ldx #5
  lda #7
  jsr mcol
- ldx #8
+ ldx #9
  lda #1
  jsr mcol
  ldx #0
@@ -506,7 +567,7 @@ codein: jsr box
  lsr
  lsr
  asl
- adc #10
+ adc #11
  sta k6
  txa
  ldx k6
@@ -515,15 +576,16 @@ codein: jsr box
  inx
  cpx #32
  bne :-
-ci0: MT 8,cdots       ; Eingabezeile: Punkte, darueber die Zeichen
- lda #8
+ci0: MT 7,cdots       ; Eingabezeilen: Punkte, darueber die Zeichen
+ MT 9,cdots
+ lda #7
  sta wrow
  jsr wcode
 ci1: ldx #3            ; Farben: Zeichen unter dem Falter leuchtet
 : stx k6
  txa
  asl
- adc #10
+ adc #11
  tax
  lda #14
  jsr mcol
@@ -534,7 +596,7 @@ ci1: ldx #3            ; Farben: Zeichen unter dem Falter leuchtet
  cmp #4
  bne ci2
  lda #14
- ldx #18
+ ldx #19
  jsr mcol
  ldy #1
  ldx #12
@@ -548,19 +610,19 @@ ci1: ldx #3            ; Farben: Zeichen unter dem Falter leuchtet
  dex
  bne :-
                        ; Falterplatz unten
- ldy #200
+ ldy #208
  lda cc
  cmp #4
  lda #40
  bcc :+
  lda #96
 : jmp ci3
-ci2: ldx #18
+ci2: ldx #19
  lda #12
  jsr mcol
  lda cr
  asl
- adc #10
+ adc #11
  tax
  jsr mrowc
  lda cc
@@ -580,7 +642,7 @@ ci2: ldx #18
  asl
  asl
  asl
- adc #139
+ adc #147
  tay
  lda #46
 ci3: sty k7
@@ -654,36 +716,55 @@ cip: asl
  asl
  adc cc
  ldx cn
- cpx #12
+ cpx #24
  bcs :+
  sta cdS,x
  inc cn
 : lda #1
  jsr sfx
  lda cn
- cmp #12
- beq :+
- jmp ci0
-: jsr cd_dec           ; voll: pruefen (cd_dec veraendert cdS nicht)
+ cmp #4
+ bcs :+
+cinx: jmp ci0
+: cmp #12              ; Codes bis Version 1.4 haben immer 12 Zeichen
+ bne :+
+ jsr cd_dec
  bcs ciok
- MT 8,c2
+: jsr cdhead
+ bcs cialt            ; kein neuer Code: weiter bis 12
+ lda cn
+ cmp cdL
+ bcc cinx
+ jsr cd_dec2
+ bcs ciok
+ lda cn               ; koennte noch ein alter werden
+ cmp #12
+ bcc cinx
+ bcs cifal
+cialt: lda cn
+ cmp #12
+ bcc cinx
+cifal: MT 7,e0
+ MT 9,c2
  lda #10
  bne ci9
-ciok: jsr sv_store
- jsr access
- lda acc
- cmp #20
- bcc :+
- lda #19
-: sta node
- sta svNode
+ciok: ldx #0             ; auf den ersten offenen Knoten
+: lda svF,x
+ bpl :+
+ inx
+ cpx #40
+ bne :-
+: stx svNode
  jsr sv_store
- jsr mpos
  lda #5
  jsr sfx
- MT 8,c3
+ MT 7,e0
+ MT 9,c3
+ ldx #9
  lda #13
-ci9: ldx #8
+ jsr mcol
+ jmp neustart
+ci9: ldx #9
  jsr mcol
  ldx #70
 : txa

@@ -157,7 +157,7 @@ evPt: .res 24
 evC: .res 24
 evXx: .res 24
 evYy: .res 24
-hisc: .res 3
+auSet: .res 1          ; geladener Musiksatz: 0 Karte 1, 1 Karte 2
 stage: .res 1
 loopN: .res 1
 rw: .res 1
@@ -286,8 +286,6 @@ start: sei
  sta $d018
  lda #$a7
  sta rnd
- lda #$50
- sta hisc+1
  jsr au_init
  jsr cls
  ldx #0
@@ -304,11 +302,6 @@ start: sei
  sta $d01a
  sta $d019
  jsr sv_boot
- ldx #2
-: lda svHi,x
- sta hisc,x
- dex
- bpl :-
  cli
  jmp intro
 nmi: rti
@@ -1442,8 +1435,8 @@ ms2: and #$7f
  bne :-
  rts
 ;     Nacht1 Gluehstaub, 2 Schnee, 3 Regen, 4 Funken aufwaerts
-aVy: .byte $00,1,4,$81
-aVx: .byte $81,$82,$82,$81
+aVy: .byte $00,1,4,$81,$82,1,$81,2
+aVx: .byte $81,$82,$82,$81,$81,$81,$82,$81
 amS: .repeat 128,i
  .byte (i*i*37+i*91+13) .mod 184
  .endrep
@@ -1984,10 +1977,10 @@ colset: tax
  cpx #255
  bne :-
  rts
-grl: .repeat 5,i
+grl: .repeat 9,i
  .byte <(st_grad+i*112)
  .endrep
-grh: .repeat 5,i
+grh: .repeat 9,i
  .byte >(st_grad+i*112)
  .endrep
 ; ------------------------------------------------------------ Schirm leeren

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.5.0 - 2026-12-27
+### Neu
+- 20 neue Level: 40 Level in acht Welten, danach der Endkampf
+- Neue Welten: Versunkene Stadt, Uhrwerkstadt, Blutmond, Spiegelreich, dazu eine zweite Karte hinter dem Mondtor
+- Vier neue Bosse mit eigenen Angriffen, neue Minibosse, vier neue Musikstücke
+- Der Code enthält jetzt auch den Rekord. Er hat 8 bis 24 Zeichen
+- Codes und Spielstände älterer Versionen werden übernommen
+
+### Geändert
+- Drei statt zwei NFDATEN-Dateien
+- Der Endkampf liegt jetzt am Ende der zweiten Karte
+
+
 ## 1.4.0 - 2026-12-27
 ### Neu
 - Fünf Sprachen: Deutsch, Englisch, Französisch, Spanisch, Italienisch. Auswahl vor dem Intro, die letzte Wahl ist vorausgewählt

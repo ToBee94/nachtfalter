@@ -5,12 +5,12 @@ Ein kleiner Nachtfalter sucht die Scherben des zerbrochenen Mondes.
 
 ## Was drinsteckt
 
-- 20 Level in vier Welten, die immer länger werden, Oberweltkarte, vier Bosse und ein großes Finale
-- 14 Gegner- und Hindernistypen, vier Minibosse in acht Leveln
+- 40 Level in acht Welten, die immer länger werden, zwei Oberweltkarten, acht Bosse und ein großes Finale
+- 14 Gegner- und Hindernistypen, dazu Minibosse in jeder Welt
 - **Zeit zurückdrehen**: Der Spielzustand liegt Bild für Bild im REU
 - **Zeit-Echo**: Das frühere Ich kämpft neben dir mit
 - Echtzeit-Beleuchtung, Parallaxe im Multicolour-Bitmap, Sprite-Multiplexer, Partikel
-- Sieben Powerups, zehn Musikstücke in Stereo, Spielstand auf Diskette oder als Code
+- Sieben Powerups, vierzehn Musikstücke in Stereo, Spielstand auf Diskette oder als Code
 
 ## Starten
 
@@ -24,13 +24,29 @@ Einstellungen am Ultimate 64 (F2):
 | SID 1 / SID 2 | `$D400` / `$D420` |
 | Bild | PAL |
 
-Nacheinander starten: `NFDATEN1.prg`, `NFDATEN2.prg`, `Nachtfalter_Ultimate.prg`.
+Nacheinander starten: `NFDATEN1.prg`, `NFDATEN2.prg`, `NFDATEN3.prg`, `Nachtfalter_Ultimate.prg`.
 Die Daten bleiben bis zum Ausschalten im REU. 
 
 Bequemer: `Nachtfalter_Ultimate.d64` in Laufwerk 8 einhängen und nur `Nachtfalter_Ultimate.prg` starten, oder ganz von Diskette mit `LOAD"*",8,1` und `RUN`.
 Dann erscheint das Ladebild: Der Falter fliegt durchs Bild und bringt das Licht zurück.
 
-**Nach jedem neuen Build beide NFDATEN-Dateien neu starten**, sonst passen Daten und Programm nicht zusammen.
+**Nach jedem neuen Build alle NFDATEN-Dateien neu starten**, sonst passen Daten und Programm nicht zusammen.
+
+## Welten
+
+| Karte 1 | Karte 2 (durch das Mondtor, nach Level 20) |
+|---|---|
+| Dämmerwald | Versunkene Stadt |
+| Frostgipfel | Uhrwerkstadt |
+| Giftsumpf | Blutmond |
+| Letzte Glut | Spiegelreich, danach der Endkampf |
+
+Auf dem Mond von Karte 1 öffnet Feuer das Tor. Zurück geht es vom ersten Level der zweiten Karte nach links.
+
+## Spielstand
+
+Speichern und Laden auf Diskette oder als Code im Kartenmenü. Der Code hat 8 bis 24 Zeichen, je nach Fortschritt, und enthält Level, Sterne und Rekord.
+Codes und Diskettenstände aus Version 1.4 und älter werden weiter angenommen.
 
 ## Steuerung
 
@@ -77,7 +93,7 @@ C64_ROMS=/pfad/zu/roms make test
 ```
 
 Der Emulator in `emu/` braucht die C64-ROMs (`basic-901226-01.bin`, `kernal-901227-03.bin`, `chargen-901225-01.bin`).
-Sie sind urheberrechtlich geschützt und deshalb nicht enthalten. Die Tests prüfen, dass Gegner von rechts einfliegen und an der richtigen Stelle gezeichnet werden, und dass alle vier Bosse besiegbar sind.
+Sie sind urheberrechtlich geschützt und deshalb nicht enthalten. Die Tests prüfen, dass Gegner von rechts einfliegen und an der richtigen Stelle gezeichnet werden, dass alle Bosse und der Endkampf besiegbar sind und dass Codes und alte Spielstände stimmen (dafür `pip install py65`).
 
 ## Aufbau
 
@@ -99,6 +115,7 @@ Sie sind urheberrechtlich geschützt und deshalb nicht enthalten. Die Tests prü
 
 - Nur für PAL (50 Hz)
 - Im Endkampf sinkt die Bildrate in dichten Phasen kurz
+- Der Endkampf war bis 1.4 Level 21. Wer ihn schon geschafft hatte, spielt ihn am Ende der zweiten Karte neu
 - Schnelllader und Speichern auf Diskette sind bisher nicht auf echter Hardware bestätigt
 
 ⚠️ Das Spiel blitzt und flackert. Vorsicht bei Fotosensibilität.

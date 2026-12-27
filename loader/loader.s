@@ -246,12 +246,12 @@ mkr: ldx cn
  iny
  cpy #6
  bne :-
-: lda tl0,x        ; tables are LD_MAX=4 entries apart: length, sum, address
+: lda tl0,x        ; tables are LD_MAX=8 entries apart: length, sum, address
  sta rbuf,y
- inx
- inx
- inx
- inx
+ txa
+ clc
+ adc #8
+ tax
  iny
  cpy #13
  bne :-
@@ -1348,14 +1348,14 @@ scol: .byte 0,11,12,15,1,15,12,11
 gcr: .byte $0a,$0b,$12,$13,$0e,$0f,$16,$17,$09,$19,$1a,$1b,$0d,$1d,$1e,$15
 ubit: .byte $80,$20,$40,$10,$08,$02,$04,$01   ; line position of bit 0..7
 sig: .byte $20,$10,$f5,$4c,$56,$f5
-bitt: .byte 1,2,4,8
+bitt: .byte 1,2,4,8,16,32,64,128
 fnam: .byte "NFDATA1",$a0
- LDTABLES          ; tl0 tl1 ts0 ts1 ta0 ta1 ta2 (4 bytes each), tp
+ LDTABLES          ; tl0 tl1 ts0 ts1 ta0 ta1 ta2 (8 bytes each), tp
 dev: .res 1
 err: .res 1
 pend: .res 1
-ft: .res 4
-fs0: .res 4
+ft: .res 8
+fs0: .res 8
 drv: .incbin "lddrv.bin"
 .ifdef LD_SIM
 simi: .byte 0

@@ -22,9 +22,10 @@ zb: .byte l2
  jmp spor
  jmp thrd
  jmp sprache
-nb: .byte 92,92,56,56     ; erster Zeiger der Welt-Sprites
-doC: .byte 5,3,10,8       ; Farbe Hindernis
-feC: .byte 8,3,13,2       ; Farbe Brocken
+nb: .byte 92,92,56,56,92,92,92,56 ; erster Zeiger der Welt-Sprites
+doC: .byte 5,3,10,8,10,12,2,14   ; Farbe Hindernis
+feC: .byte 8,3,13,2,4,12,10,15   ; Farbe Brocken
+msT: .byte 0,1,2,3,2,3,0,1       ; Bewegung des Minibosses
 event: jsr feuer
  lda bM            ; Uhr steht beim Miniboss
  cmp #1
@@ -637,26 +638,32 @@ miniini: lda #1
  lda mnT+1,x
  sta sp2+1
  jmp setmsg
-mHp: .byte 40,55,70,85
-mCo: .byte 8,3,13,10
-mnT: .word mn1,mn2,mn3,mn4
+mHp: .byte 40,55,70,85,95,105,115,125
+mCo: .byte 8,3,13,10,10,15,2,15
+mnT: .word mn1,mn2,mn3,mn4,mn5,mn6,mn7,mn8
 boss0: lda bM
  cmp #1
  beq mini
  jmp boss
 mini: inc bAg
+ ldy stage
+ lda msT,y
+ sta mst
  lda bX            ; Einflug
  cmp #141
  bcc mi1
  dec bX
  jmp mi3
-mi1: ldy bAg
+mi1: ldy stage
+ lda msT,y
+ sta mst
+ ldy bAg
  lda sinT,y
  jsr asr3
  clc
  adc #124
  sta t0
- lda stage         ; Kaefer und Libelle rammen
+ lda mst           ; Kaefer und Libelle rammen
  beq mi1a
  cmp #3
  bne mi2
@@ -678,7 +685,7 @@ mi1b: asl
 mi2: lda t0
  sta bX
 mi3: lda bAg
- ldy stage
+ ldy mst
  beq mi4
  cpy #2
  beq mi4
@@ -687,7 +694,7 @@ mi4: tay
  lda sinT,y
  cmp #$80
  ror
- ldy stage
+ ldy mst
  cpy #2
  bne mi5
  cmp #$80
@@ -706,7 +713,7 @@ mi5: clc
  lda bY
  sta t1
  lda bAg
- ldy stage
+ ldy mst
  beq mk0
  dey
  beq mk1
@@ -817,6 +824,7 @@ mdi2: dex
 mdi3: lda #$50
  jmp addsc
 mdN: .byte 0
+mst: .byte 0
 bossini: lda #6
  jsr song
  lda #1
@@ -847,9 +855,10 @@ bossini: lda #6
  sta sp2+1
  jmp setmsg
  
-bHps: .byte 70,86,104,120
-bCo: .byte 10,14,13,4
-bPt: .byte P_SPID,P_KBAT,P_OWL,P_DARK
+bHps: .byte 70,86,104,120,135,150,165,185
+bCo: .byte 10,14,13,4,5,8,2,15
+bPt: .byte P_SPID,P_KBAT,P_OWL,P_DARK,P_SPID,P_SPID,P_KBAT,P_DARK
+bnT: .word b1,b2,b3,b4,b5,b6,b7,b8
 @BOSS@
 bdraw: lda bM
  cmp #1
@@ -980,6 +989,123 @@ slo2: lda #<lnj
  bne :-
 : rts
 lnj: .word lnb,0
- .byte $f4
+ .byte $f7
  .word 25
 lnb: .res 25,0
+; ============================================================ Bosse der zweiten Karte
+; t0/t1 = Mitte des Bosses, wie im alten Bossteil
+bneu: lda stage
+ cmp #4
+ beq bangl
+ cmp #5
+ beq buhr
+ cmp #6
+ beq bgraf
+; --- Spiegelbild: steht gegenueber und schiesst, wenn du schiesst. Im letzten Drittel bricht
+;     der Spiegel: dann kommt es auf deine Hoehe und ist gut zu treffen
+ lda bAg
+ cmp #160
+ lda oY
+ bcs :+
+ lda #38
+ sbc oY            ; 293-oY
+: cmp #90            ; nicht in die Anzeige und nicht in den Boden
+ bcs :+
+ lda #90
+: cmp #206
+ bcc :+
+ lda #206
+: cmp bY
+ beq bsp2
+ bcc bsp1
+ inc bY
+ bne bsp2
+bsp1: dec bY
+bsp2: lda bAg
+ and #127
+ bne *+5
+ jmp ring
+ lda joy
+ and #16
+ beq bsp3
+ lda bAg
+ and #15
+ bne bsp3
+ lda #8
+ jsr efire
+bsp3: lda bAg
+ and #63
+ cmp #40
+ bne bneu9
+ jmp fan
+bneu9: jmp bdraw
+; --- Anglerfisch: zieht dich zum Maul, dann speit er einen Kreis
+bangl: lda bAg
+ and #127
+ cmp #72
+ bcs ban2
+ cmp #24
+ bcc bneu9
+ and #1
+ beq ban1
+ lda oX            ; Sog
+ cmp #118
+ bcs ban1
+ inc oX
+ban1: lda bAg
+ and #3
+ bne bneu9
+ ldx #0
+ jsr objpx
+ lda #1
+ jsr spray
+ jmp bdraw
+ban2: bne ban3
+ jmp ring
+ban3: cmp #96
+ bne *+5
+ jmp bas
+ cmp #112
+ bne bneu9
+ jmp fan
+; --- Uhrwerk: zwei Zeiger aus Kugeln laufen um, zur vollen Stunde schlaegt es
+buhr: lda bAg
+ beq bu3
+ and #7
+ bne bneu9
+ lda bAg
+ bmi bu2
+ lsr
+ lsr
+ lsr
+ and #15
+ pha
+ jsr efire
+ pla
+ clc
+ adc #8
+ and #15
+ jsr efire
+bu1: jmp bdraw
+bu2: and #31
+ bne bu1
+ jmp bas
+bu3: lda #12
+ jsr sfx
+ jmp ring
+; --- Blutgraf: Sturzflug mit Dreierschuss
+bgraf: lda bAg
+ and #63
+ cmp #20
+ bne *+5
+ jmp fan
+ cmp #44
+ bne bg1
+ jmp fan
+bg1: lda bAg
+ and #127
+ cmp #90
+ bcc bneu9
+ and #7
+ bne bneu9
+ jmp bas

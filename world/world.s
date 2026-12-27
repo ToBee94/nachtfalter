@@ -7,6 +7,7 @@ SCRN=$4000
 BMP=$6000
 NQ=96
 ZP=$d0
+SVN=52
 LUT=$0300             ; 1280 Byte Farbtabellen (bis $07FF)
 uL=pXl                ; Funken liegen in den Funkenfeldern der Maschine
 uH=uL+NQ
@@ -113,11 +114,39 @@ dkt: .word 0,$0800     ; Seiten 0-3 des Spiels sichern
 .charmap 32+i,i
 .endrepeat
 .include "code.s"
+.include "code2.s"
 ; ============================================================ Rahmen
 map_menu: lda #1
  .byte $2c
 map_run: lda #0
  sta mMode
+ tsx
+ stx msp
+; svNode zaehlt durch: 0-19 erste Karte, 20-39 zweite, 40 Endkampf. pg = Karte, node = Knoten auf der Karte (20 = Mond)
+mapneu: ldx #0
+ lda svNode
+ cmp #41
+ bcc :+
+ lda #0
+: cmp #20
+ bcc :+
+ sbc #20
+ inx
+: sta node
+ stx pg
+ jsr access
+ lda pg             ; zweite Karte nur, wenn die erste geschafft ist
+ beq :+
+ dec pg
+ jsr access
+ ldy #1
+ lda acc
+ cmp #20
+ beq :++
+ ldy #0
+ sty node
+: ldy pg
+: sty pg
  lda #<lgmap
  ldy #>lgmap
  jsr langd
@@ -151,14 +180,8 @@ map_run: lda #0
  jsr mklut
  jsr drawall
  jsr access
- lda svNode
- cmp #20
- bcc :+
- lda acc
- cmp #20
- beq :+
- lda #0
-: cmp acc
+ lda node
+ cmp acc
  bcc :+
  lda acc
 : sta node
@@ -216,8 +239,22 @@ ml2: lda joy
  tax
  lda nav,x
  cmp #255
+ bne mlg
+ lda pg             ; ganz am Anfang der zweiten Karte: links zurueck
  beq mloop
- cmp acc
+ lda node
+ bne mloop
+ lda k2
+ cmp #2
+ bne mloop
+ lda #5
+ jsr sfx
+ jsr dunkel
+ lda #19
+ sta svNode
+ jsr sv_store
+ jmp mapneu
+mlg: cmp acc
  beq :+
  bcs mlno
 : sta nto
@@ -268,8 +305,36 @@ en1: lda enT
  bne en1
  lda #0
  sta enT
-: lda vb
- beq :-
+ jsr dunkel
+ jsr gnode
+ sta svNode
+ jsr sv_store
+ lda node
+ cmp #20
+ bne :+
+ lda pg
+ bne :+
+ lda #20            ; durchs Mondtor auf die zweite Karte
+ sta svNode
+ jsr sv_store
+ lda #0
+ sta mMode
+ jmp mapneu
+: jmp gnode
+; Knoten -> durchgezaehlte Nummer (Mondtor zaehlt als 19)
+gnode: lda node
+ ldx pg
+ beq :+
+ clc
+ adc #20
+ rts
+: cmp #20
+ bcc :+
+ lda #19
+: rts
+; Bild aus
+dunkel: lda vb
+ beq dunkel
  lda #0
  sta vb
  sta $d015
@@ -282,10 +347,13 @@ en1: lda enT
  sta L21,x
  inx
  bne :-
- lda node
- sta svNode
- jsr sv_store
- lda node
+ rts
+; Fortschritt von Knoten X auf dieser Karte (Y wird benutzt)
+gF: ldy pg
+ beq :+
+ lda svF+20,x
+ rts
+: lda svF,x
  rts
 f1key: lda #$fe
  sta $dc00
@@ -308,7 +376,7 @@ f1key: lda #$fe
  rts
 ; wie weit offen? acc = hoechster erreichbarer Knoten (20 = Mond)
 access: ldx #0
-: lda svF,x
+: jsr gF
  bpl :+
  inx
  cpx #20
@@ -492,7 +560,7 @@ nc1: stx k7
  sta pp
  bcc :+
  inc pp+1
-: lda svF,x
+: jsr gF
  bmi nc2
  cpx acc
  beq :+
@@ -699,7 +767,7 @@ lt1: stx k7
  cpx acc
  beq :+
  bcs lt2
-: lda svF,x
+: jsr gF
  bmi lt2
  jsr nodxy
  lda tick
@@ -1387,24 +1455,18 @@ emL: .byte 60,90,40,70,80
 .endmacro
 ; Bild und Farben neu entpacken, Kopf- und Fusszeile
 drawall: jsr undo
- lda #<pkB
- sta sp0
- lda #>pkB
- sta sp0+1
- lda #<BMP
- sta sp1
- lda #>BMP
- sta sp1+1
- jsr unpack
- lda #<pkA
- sta sp0
- lda #>pkA
- sta sp0+1
- lda #<scr0
- sta sp1
- lda #>scr0
- sta sp1+1
- jsr unpack
+ ldx #192            ; Bild und Farben dieser Karte aus dem REU
+ lda pg
+ beq :+
+ ldx #204
+: txa
+ pha
+ jsr unpk
+ pla
+ clc
+ adc #6
+ tax
+ jsr unpk
  jsr access
  jsr static
  ldx #39
@@ -1426,7 +1488,7 @@ drawall: jsr undo
  ldx #0               ; Sterne zaehlen
  stx k2
  stx k3
-: lda svF,x
+: jsr gF
  bpl :+
  inc k3
  and #3
@@ -1496,65 +1558,25 @@ num2: stx sp1
  jsr dig1
  pla
  jmp dig1
-unpack: ldy #0
- lda (sp0),y
- beq up9
- inc sp0
- bne :+
- inc sp0+1
-: tax
- bmi up4
-: lda (sp0),y
- sta (sp1),y
- inc sp0
- bne :+
- inc sp0+1
-: inc sp1
- bne :+
- inc sp1+1
-: dex
- bne :---
- beq unpack
-up4: and #$7f
- clc
- adc #3
- tax
- lda sp1
- sec
- sbc (sp0),y
- sta sp2
- iny
- lda sp1+1
- sbc (sp0),y
- sta sp2+1
- dey
- lda sp0
- clc
- adc #2
- sta sp0
- bcc up5
- inc sp0+1
-up5: lda (sp2),y
- sta (sp1),y
- inc sp2
- bne :+
- inc sp2+1
-: inc sp1
- bne :+
- inc sp1+1
-: dex
- bne up5
- beq unpack
-up9: rts
 ; ---- Fusszeilen fuer den aktuellen Knoten vorbereiten, type schreibt sie nach und nach
 info: ldx #79
  lda #0
 : sta ibuf,x
  dex
  bpl :-
+ jsr gidx
  ldx node
  lda node5,x
  sta iw
+ cmp #4              ; Welt: 0-7, 8 = jenseits
+ bne :+
+ lda #8
+ bne :++
+: ldy pg
+ beq :+
+ clc
+ adc #4
+: sta iwn
  tay
  lda wnL,y
  sta sp2
@@ -1562,8 +1584,9 @@ info: ldx #79
  sta sp2+1
  ldx #1
  jsr icpy
- ldx node
+ ldx gi
  lda lvEv,x
+ ldx node
  cpx #20
  beq :+
  ldy isboss,x
@@ -1577,7 +1600,7 @@ info: ldx #79
  lda evTn,y
  tax
  jsr icpy
- ldx node
+ ldx gi
  lda lnL,x
  sta sp2
  lda lnH,x
@@ -1586,7 +1609,7 @@ info: ldx #79
  lda node
  cmp #20
  beq if2
- lda iw
+ lda iwn
  clc
  adc #17
  sta ibuf+41
@@ -1606,7 +1629,7 @@ if2: jsr icpy
  sta ibuf+76
  sta ibuf+78
 : ldx #39             ; Farben
-: ldy iw
+: ldy iwn
  lda wcol,y
  sta $d800+920,x
  lda #1
@@ -1627,7 +1650,7 @@ if2: jsr icpy
  ldx node
  cpx #20
  beq :+
- lda svF,x
+ jsr gF
  bpl :+
  and #3
  tay
@@ -1642,6 +1665,18 @@ if2: jsr icpy
  sta $d800+960+38
 : lda #0
  sta tpos
+ rts
+; Textnummer des Knotens: 0-39, 40 Endkampf, 41 Mondtor
+gidx: lda node
+ ldx pg
+ beq :+
+ clc
+ adc #20
+ bne :++
+: cmp #20
+ bne :+
+ lda #41
+: sta gi
  rts
 icpy: ldy #0
 : lda (sp2),y
@@ -1686,7 +1721,7 @@ ty1: sta sp1
  bcc :+
  inc sp1+1
 : rts
-wcol: .byte 13,14,5,10,7
+wcol: .byte 13,14,5,10,3,7,10,15,7
 evTL: .byte <e0,<e1,<e2,<e3,<e4,<e5,<e6,<e7,<e8
 evTH: .byte >e0,>e1,>e2,>e3,>e4,>e5,>e6,>e7,>e8
 node5: .repeat 21,i
@@ -1705,8 +1740,6 @@ r40h: .repeat 25,i
  .byte >(i*40)
  .endrep
 .include "tabdata.inc"
-pkB: .incbin "mapb.pk"
-pkA: .incbin "mapa.pk"
 ; ---- Variablen
 mMode: .byte 0
 fly: .byte 0
@@ -1717,6 +1750,10 @@ fx1: .byte 0
 fy1: .byte 0
 nto: .byte 0
 node: .byte 0
+pg: .byte 0
+gi: .byte 0
+iwn: .byte 0
+msp: .byte 0
 acc: .byte 0
 mx: .byte 0
 mxf: .byte 0
@@ -1741,6 +1778,7 @@ sE: .byte 0
 ibuf: .res 80,0
 modend:
 .segment "BUF"
+.assert * = $b440, error, "scr0 verschoben (Kartenbilder werden dorthin entpackt)"
 scr0: .res 1000
 col0: .res 1000
 stat: .res 1000

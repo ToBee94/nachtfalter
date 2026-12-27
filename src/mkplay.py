@@ -44,6 +44,8 @@ P['SPAWN']=P['SPAWN'][:i]+""": lda wY
 :"""+P['SPAWN'][j:]
 P['HURT']=P['HURT'].replace("hu6: jsr boom","hu6: jsr pwkill\n jsr boom");assert 'pwkill' in P['HURT']
 P['BOSS']=g("boss: inc bAg","bdraw: ; 6 Teile").replace(" inc bAh\n"," nop\n")
+for a,b in ((" cmp #2\n beq ba2\n"," cmp #2\n beq ba2\n cmp #3\n beq *+5\n jmp bneu\n"),("bs2: lda bAg\n","bs2: lda stage\n cmp #7           ; Spiegelbild bewegt sich selbst\n beq bs4\n lda bAg\n"),(" sta bY\n ; Angriffe"," sta bY\nbs4: ; Angriffe")):
+    assert a in P['BOSS'],a;P['BOSS']=P['BOSS'].replace(a,b,1)
 P['BHIT']=g("bosshit: sta t2","bdie: ; Boss")
 P['BHIT']=P['BHIT'].replace(' sta bHP\n lda #2\n sta state\n',' sta bHP\n lda bM\n cmp #1\n bne bh8\n jmp mdie\nbh8: lda #2\n sta state\n');assert 'mdie' in P['BHIT']
 P['HITS']=(lambda h:h.replace(' lda #3\n jsr sfx\n',' inc orbC\n lda #3\n jsr sfx\n',1))(g("hits: ldx #9","ouch: lda #1"))

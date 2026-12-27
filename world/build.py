@@ -7,13 +7,11 @@ from pack import pack,unpack
 CA=os.environ.get('CC65_BIN','')and os.environ['CC65_BIN'].rstrip('/')+'/'
 L={m[1]:int(m[0],16) for m in re.findall(r'al 00([0-9A-F]{4}) \.(\w+)\n',open(lbl).read())}
 for m in re.findall(r'(\w+)=\$([0-9A-F]+)',open(os.path.dirname(lbl)+'/aulab.inc').read()): L.setdefault(m[0],int(m[1],16))
-NEED='vb tick joy joyO ln evN evL bL1 bL2 sp0 sp1 sp2 sp3 t0 t1 input fired textat putch sfx au_tick sinT L21 L16 lit pXl ylo yhi cl320 ch320 svb svF svHi svNode sv_store sv_chk svOpt langd'.split()
+NEED='vb tick joy joyO ln evN evL bL1 bL2 sp0 sp1 sp2 sp3 t0 t1 input fired textat putch sfx au_tick sinT L21 L16 lit pXl ylo yhi cl320 ch320 svb svF svHi svNode sv_store sv_chk svOpt langd unpk sv_sum sv_sumx svC'.split()
 miss=[n for n in NEED if n not in L];assert not miss,('fehlt in main.lbl:',miss)
 open('mainlab.inc','w').write(''.join(f'{n}=${L[n]:04X}\n' for n in NEED))
 # --- Karte
-d=open('../gfx/map.bin','rb').read();b=lambda n:[int(x) for x in re.search(n+r':\s*\.byte ([\d,]+)',open('../gfx/map.inc').read())[1].split(',')]
-for n,p in (('mapb.pk',d[:8000]),('mapa.pk',d[8000:])):
-    q=pack(p);assert unpack(q)==p;open(n,'wb').write(q)
+b=lambda n:[int(x) for x in re.search(n+r':\s*\.byte ([\d,]+)',open('../gfx/map.inc').read())[1].split(',')]
 MX,MY=31,50     # Mondmitte (Multicolor-x, y)
 x,y,cx,cy=[b(n) for n in('map_x','map_y','map_cx','map_cy')];x.append(MX+6);y.append(MY+40);cx.append(6);cy.append(5)
 nav=[]

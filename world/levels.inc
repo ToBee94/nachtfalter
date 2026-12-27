@@ -1,6 +1,6 @@
 ; erzeugt von levels.py
-LV_COUNT=20
-LV_FINAL=20
+LV_COUNT=40
+LV_FINAL=40
 LV_SIZE=256
 LV_WORLD=0
 LV_SONG=1

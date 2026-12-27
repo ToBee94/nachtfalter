@@ -10,8 +10,15 @@ REG=[[(0,100),(22,94),(42,98),(52,116),(78,125),(108,132),(122,146),(114,166),(1
      [(206,94),(204,76),(240,68),(324,64),(324,186),(294,186),(294,158),(280,143),(240,130),(208,121)]]
 PAL=[(9,5,13),(6,14,1),(11,5,13),(2,8,7)]
 SKY=(6,4,1)
-def build():
-    B=Band(200,0); rnd=random.Random(12); reg=np.full((200,W),-1)
+PAL2=[(6,14,3),(9,8,7),(9,2,10),(11,4,1)]          # Riff, Uhrwerk, Blutmond, Spiegel
+def build(page=0):
+    global PAL
+    P0=PAL
+    if page: PAL=PAL2
+    try: return build_(page)
+    finally: PAL=P0
+def build_(page):
+    B=Band(200,0); rnd=random.Random(12+page); reg=np.full((200,W),-1)
     # sky: stars, haze towards the horizon
     Y,X=np.mgrid[0:200,0:160]; hz=np.interp(np.arange(160)*2,[0,30,60,92,120,168,200,240,320],[100,92,92,84,66,62,76,68,64])
     f=np.clip((Y-(hz-34))/46,0,.7)*np.clip(np.abs(X*2-196)/34,0,1); q=(bay(X,Y)<f)&(Y<hz+6); B.a[:,:160][q]=1
@@ -101,11 +108,42 @@ def build():
         for d in(-14,-7,7,14): s.poly([(x+d-2,y),(x+d-2,y-17),(x+d+2,y-17),(x+d+2,y)])
         B.paint(outl(s),2,3,dirs=((0,-1),),brk=1); B.paint(Sh().poly([(x-4,y-3),(x-4,y-15),(x+4,y-15),(x+4,y-3)]),0,None); B.a[y-11:y-8,x//2-1:x//2+1]=3; B.a[y-24:y-21,x//2-1:x//2+1]=0
     def house(x,y,k): B.paint(outl(Sh().poly([(x-10,y-9),(x-2,y-19),(x+10,y-9),(x+7,y-9),(x+7,y),(x-7,y),(x-7,y-9)])),2,None,tex=lambda X,Y,a,c,m:np.where((Y<y-9)&(Y%3==0),1,2)); B.a[y-6:y-2,x//2-1:x//2+1]=3
-    for x,y,fn,i in((24,116,web,0),(172,96,cave,1),(238,152,owltree,2),(222,92,volcano,3),(302,94,temple,3),(98,146,house,0)): items.append((y,x,fn,.5,i))
-    scatter(1,7,10,mount,3); scatter(0,16,6,tree1,5); scatter(2,7,7,mush,8); scatter(2,4,9,pool,9); scatter(3,6,6,burnt,2); scatter(3,6,9,lava,6); scatter(1,4,6,tree1,11)
+    # Landmarken der zweiten Karte
+    def korallen(x,y,k):
+        s=Sh()
+        for a,b,c,d in((0,0,-3,-14),(-3,-14,-13,-25),(-2,-12,2,-28),(0,-8,11,-20),(11,-20,14,-29),(-9,-20,-15,-19)): s.limb([(x+a,y+b),(x+c,y+d)],2.4,1.2)
+        B.paint(outl(s),2,3,brk=.5)
+        for a,b in((-13,-25),(2,-28),(14,-29),(-15,-19)): B.a[y+b-1:y+b+2,(x+a)//2]=3
+    def uhrturm(x,y,k):
+        B.paint(outl(Sh().poly([(x-13,y),(x-13,y-26),(x+13,y-26),(x+13,y)]).poly([(x-17,y-25),(x,y-42),(x+17,y-25)])),1,2,brk=1,tex=lambda X,Y,a,c,m:np.where((Y%4==0)|(X*2>x+7),2,1))
+        B.paint(Sh().ell(x,y-19,9,8),3,None); B.paint(Sh().limb([(x,y-19),(x,y-25)],.9).limb([(x,y-19),(x+5,y-17)],.9),0,None,th=.35); B.paint(Sh().poly([(x-4,y),(x-4,y-8),(x+4,y-8),(x+4,y)]),0,None)
+    def zahnrad(x,y,k):
+        r=5+k*2;q=Sh();c=y-r
+        for a in range(8): q.limb([(x,c),(x+math.cos(a*math.pi/4+k)*r*1.25,c+math.sin(a*math.pi/4+k)*r*1.15)],1.7)
+        q.ell(x,c,r,r*.92); B.paint(outl(q),2,None); B.paint(Sh().ell(x,c,r*.5,r*.46),0,None); B.a[int(c)-1:int(c)+1,x//2]=3
+    def schloss(x,y,k):
+        s=Sh()
+        for d,b,h in((-17,5,20),(-6,6,33),(6,5,26),(17,5,18)): s.poly([(x+d-b,y),(x+d-b,y-h),(x+d+b,y-h),(x+d+b,y)]).poly([(x+d-b-2,y-h),(x+d,y-h-11),(x+d+b+2,y-h)])
+        B.paint(outl(s),1,2,brk=1)
+        for a,b in((-6,-25),(-6,-16),(6,-19),(-17,-12),(17,-11)): B.a[y+b:y+b+3,(x+a)//2]=3
+    def spiegel(x,y,k):
+        B.paint(outl(Sh().ell(x,y-24,17,21).poly([(x-12,y),(x-5,y-7),(x+5,y-7),(x+12,y)])),2,None); B.paint(Sh().ell(x,y-24,12.6,17),1,None,tex=lambda X,Y,a,c,m:np.where((X*2+Y)%22<5,3,np.where(bay(X,Y)<.3,2,1)))
+    def kristall(x,y,k):
+        h=12+k*8; B.paint(outl(Sh().poly([(x-5,y),(x-5,y-h*.65),(x-1,y-h),(x+4,y-h*.7),(x+4,y)]).poly([(x+3,y),(x+4,y-h*.4),(x+8,y-h*.55),(x+10,y)])),2,None,tex=lambda X,Y,a,c,m:np.where(X*2<x-1,3,np.where(X*2>x+2,1,2)))
+    def tang(x,y,k): B.paint(outl(Sh().limb([(x-3,y),(x-5,y-6),(x-2,y-11),(x-4,y-17)],1.5,.8).limb([(x+3,y),(x+5,y-5),(x+2,y-9),(x+4,y-13)],1.4,.7)),2,None); B.a[y-17:y-15,(x-4)//2]=3
+    def blase(x,y,k):
+        for a,b,q in((0,-4,3),(5,-11,2.2),(-4,-14,1.7)): B.paint(outl(Sh().ell(x+a,y+b,q,q)),3,None,th=.4)
+    def schlot(x,y,k): B.paint(outl(Sh().poly([(x-3,y),(x-2,y-15),(x+3,y-15),(x+4,y)]).poly([(x-4,y-15),(x-4,y-18),(x+5,y-18),(x+5,y-15)])),2,None); B.paint(Sh().ell(x+4,y-23,5,2.6).ell(x+10,y-27,6,2.4),1,None,haze=.6)
+    if page:
+        for x,y,fn,i in((24,118,korallen,0),(172,100,uhrturm,1),(238,154,schloss,2),(222,100,spiegel,3),(302,98,spiegel,3),(98,146,korallen,0)): items.append((y,x,fn,.5,i))
+        scatter(0,12,6,tang,5); scatter(0,5,7,blase,9); scatter(1,8,13,zahnrad,3); scatter(1,4,6,schlot,11); scatter(2,12,6,burnt,8); scatter(2,3,6,tree1,4); scatter(3,11,10,kristall,2)
+    else:
+      for x,y,fn,i in((24,116,web,0),(172,96,cave,1),(238,152,owltree,2),(222,92,volcano,3),(302,94,temple,3),(98,146,house,0)): items.append((y,x,fn,.5,i))
+    if not page: scatter(1,7,10,mount,3); scatter(0,16,6,tree1,5); scatter(2,7,7,mush,8); scatter(2,4,9,pool,9); scatter(3,6,6,burnt,2); scatter(3,6,9,lava,6); scatter(1,4,6,tree1,11)
     for y,x,fn,k,i in sorted(items,key=lambda t:(t[0],t[1])): cur[0]=i; fn(int(x),int(y),k)
     # cell attributes: one palette per cell, foreign pixels are cleared
     A=B.a[:,:160]; A[:16]=0; A[184:]=0; reg=reg[:,:160]; scr=[];col=[]; pc={(int(x//8),int(y//8)) for x,y in path}
+    nc={(a,b) for x,y in NODES for a in(x//8-1,x//8) for b in(y//8-1,y//8)}
     for x,y in path:
         i,j=int(x//2),int(y); A[j-2:j+3,max(0,i-2):i+3][A[j-2:j+3,max(0,i-2):i+3]==3]=2; A[j-1:j+3,max(0,i-1):i+3]=0
     for x,y in path: i,j=int(x//2),int(y); A[j:j+2,i:i+2]=3
@@ -121,11 +159,11 @@ def build():
             q=reg[r*8:r*8+8,c*4:c*4+4]; v=q[q>=0]; t=itm[r*8:r*8+8,c*4:c*4+4]; t=t[t>=0]; k=np.bincount(t).argmax() if len(t)>=3 else np.bincount(v).argmax() if len(v)>=3 else -1; p=PAL[k] if k>=0 else SKY
             if k<0 and (c,r) in pc: z=A[r*8:r*8+8,c*4:c*4+4]; z[z!=3]=0
             if k>=0:
-                z=A[r*8:r*8+8,c*4:c*4+4]; iz=itm[r*8:r*8+8,c*4:c*4+4]; z[((q!=k)&(iz!=k)&(z!=3)) if (c,r) in pc else ((q!=k)&(iz!=k))]=0
+                z=A[r*8:r*8+8,c*4:c*4+4]; iz=itm[r*8:r*8+8,c*4:c*4+4]; z[((q!=k)&(iz!=k)&(z!=3)) if (c,r) in pc or (page and (c,r) in nc) else ((q!=k)&(iz!=k))]=0
             if (c,r) in pc and p is not SKY: 
                 p=(p[0],p[1],7)
             elif (c,r) in pc: p=(p[0],p[1],7)
-            if p==SKY and r<11 and c>22: p=(2,8,7)
+            if p==SKY and r<11 and c>22: p=(11,4,1) if page else (2,8,7)
             if p==SKY and r<11 and c<15: p=(6,12,1) if abs(c*8+4-62)<44 else p
             if r in(0,1,23,24): p=(0,0,1)
             scr.append(p[0]<<4|p[1]); col.append(p[2])
@@ -133,6 +171,8 @@ def build():
         for a in(x//8-1,x//8):
             for b in(y//8-1,y//8): col[b*40+a]=1
     q=A.reshape(25,8,40,4).transpose(0,2,1,3); d=(q[...,0]<<6|q[...,1]<<4|q[...,2]<<2|q[...,3]).astype(np.uint8).tobytes()+bytes(scr)+bytes(col)
-    open('map.bin','wb').write(d); w=lambda n,v:f'{n}:\t.byte '+','.join(map(str,v))+'\n'
+    open('map2.bin' if page else 'map.bin','wb').write(d)
+    if page: print('map2: zlib',len(zlib.compress(d,9)));return
+    w=lambda n,v:f'{n}:\t.byte '+','.join(map(str,v))+'\n'
     open('map.inc','w').write('; generated by worldmap.py: 20 nodes, 5 per region, every 5th = boss\n'+w('map_x',[(x+12)//2 for x,y in NODES])+w('map_y',[y+40 for x,y in NODES])+'; top left cell of the 2x2 cell block of a node\n'+w('map_cx',[x//8-1 for x,y in NODES])+w('map_cy',[y//8-1 for x,y in NODES]))
     print('map: zlib',len(zlib.compress(d,9)))

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Leveldaten -> levels.bin (21 Plaetze zu 256 Bytes: 0-19 Level, 20 Endkampf), levels.inc, names.inc"""
+"""Leveldaten -> levels.bin (41 Plaetze zu 256 Bytes: 0-19 erste Karte, 20-39 zweite Karte, 40 Endkampf), levels.inc, names.inc"""
 import os
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 GNAT,BAT,WASP,WISP,BEET,GLOW,THIEF,EYEB,SPIN,DRAG,SPOR,MORT,DORN,FELS=range(14)
@@ -9,6 +9,8 @@ WORLDS=["DAEMMERWALD","FROSTGIPFEL","GIFTSUMPF","LETZTE GLUT"]
 L=[]
 def lv(name,waves,world=None,ev=(NONE,0,0,0),speed=16,pal=0,limit=0,light=8,hp=0,fire=16,flags=0,song=None):
     L.append(dict(name=name,w=waves,world=len(L)//5 if world is None else world,ev=ev,speed=speed,pal=pal,limit=limit,light=light,hp=hp,fire=fire,flags=flags,song=song))
+def boden(n,p=60): return (DORN,n,1,220,-20,p)
+def decke(n,p=60): return (DORN,n,1,80,20,p)
 # Welle: Typ, Anzahl, Abstand (Bilder), y (66-228), dy je Gegner, Pause danach (x2 Bilder)
 # ================= Welt 1: Daemmerwald - Grundlagen, viel Luft
 lv("ERSTES LICHT",[ # Idee: ruhiger Einstieg, jede Welle eine neue Hoehe, viel Licht
@@ -89,13 +91,77 @@ lv("SPIEGEL DER ZEIT",[ # Idee: gebaut fuer das Zeit-Echo - zwei weit getrennte 
 lv("SCHLUND DER SCHATTEN",[ # Boss Umbra: alles, immer dichter, immer dunkler
  (GNAT,20,4,84,6,20),(WASP,8,8,208,-16,40),(GLOW,2,16,120,50,20),(THIEF,5,12,90,28,50),(EYEB,6,10,206,-24,60),(GLOW,3,12,96,48,20),(BEET,5,12,86,30,80),(BAT,16,5,84,8,40),
  (WISP,5,12,90,28,60),(GLOW,3,12,190,-40,20),(WASP,10,6,84,13,50),(EYEB,6,8,84,8,2),(THIEF,3,12,208,-10,70),(GNAT,30,3,208,-4,30),(GLOW,4,16,100,28,90)],light=14,fire=12,flags=BOSS,ev=(DARK,40,40,2))
-# ================= 21: Endkampf
+# ================= Welt 5: Versunkene Stadt - alles treibt, viel von oben und unten
+lv("AB IN DIE TIEFE",[ # Idee: langsames Treiben, Sporen als Minen
+ (GLOW,2,30,110,60,40),(SPOR,2,40,110,60,70),(BAT,6,14,90,20,60),(GLOW,2,20,190,-40,30),boden(3,20),decke(2,50),(WASP,6,12,200,-20,60),(SPOR,3,30,90,50,80),
+ (DRAG,2,24,110,60,80),(GLOW,2,20,144,0,30),(EYEB,4,18,90,32,70),(FELS,3,24,80,0,50),(BAT,8,8,206,-14,60),(BEET,3,24,100,44,80),(GLOW,3,20,100,40,40)],speed=16,light=16,fire=15)
+lv("KORALLENGARTEN",[ # Idee: Slalom durch Korallen
+ boden(4,40),decke(4,40),(GLOW,1,10,144,0,20),boden(3,2),decke(3,60),(WASP,6,10,144,0,50),(GLOW,2,16,130,30,20),decke(5,50),(SPIN,3,20,110,24,60),boden(5,50),
+ (GLOW,2,16,100,0,20),(SPOR,3,26,96,44,60),boden(2,2),decke(2,30),boden(4,40),(DRAG,2,20,100,80,70),(GNAT,14,5,90,8,50),(MORT,2,40,214,0,60),(GLOW,2,20,150,20,40)],light=14,fire=14)
+lv("DAS WRACK",[ # Idee: Finsternis im Rumpf, Diebe wohnen darin
+ (GLOW,2,24,120,50,40),(THIEF,3,18,90,50,60),(WISP,3,26,90,50,70),(GLOW,2,20,190,-60,20),(EYEB,5,14,84,30,70),(BEET,3,20,96,48,80),(GLOW,3,18,110,34,30),
+ (THIEF,5,12,206,-28,70),(SPOR,3,24,100,40,70),(FELS,4,18,80,0,50),(WISP,4,18,90,38,70),(GLOW,2,20,144,0,30),(BAT,12,6,84,10,60),(SPIN,4,16,110,20,60)],light=20,fire=14,ev=(DARK,14,60,3))
+lv("TRAUM DER QUALLEN",[ # Bonus: Lichtkugeln wie aufsteigende Blasen
+ (GLOW,10,9,210,-13,24),(GLOW,10,9,84,13,24),(GLOW,5,6,100,0,8),(GLOW,5,6,144,0,8),(GLOW,5,6,188,0,30),(GLOW,14,8,206,-9,24),(GLOW,14,8,84,9,24),
+ (GLOW,6,8,84,12,6),(GLOW,6,8,210,-12,30),(GLOW,6,8,84,12,6),(GLOW,6,8,210,-12,30),(GLOW,20,5,144,0,24),(GLOW,8,10,90,16,6),(GLOW,8,10,204,-16,30),
+ (GLOW,16,7,84,8,24),(GLOW,16,7,208,-8,24),(GLOW,4,5,110,20,14),(GLOW,4,5,110,20,14),(GLOW,4,5,110,20,14),(GLOW,24,5,206,-5,60)],speed=20,light=24,flags=FBONUS,song=2,ev=(DREAM,0,0,0))
+lv("DAS FALSCHE LICHT",[ # Boss Lophia
+ (GNAT,16,5,84,8,40),(DRAG,3,18,96,48,70),(GLOW,2,20,120,50,30),(SPOR,4,20,90,38,60),(THIEF,4,14,206,-36,60),boden(3,16),decke(3,50),(GLOW,3,16,100,40,30),
+ (EYEB,6,10,84,24,60),(BEET,4,14,90,38,80),(WASP,8,8,206,-16,50),(MORT,3,30,214,0,50),(GLOW,3,16,190,-40,60)],light=14,fire=13,flags=BOSS)
+# ================= Welt 6: Uhrwerkstadt - Takt, Genauigkeit, Zeitdruck
+lv("TICK TACK",[ # Idee: alles kommt genau im Takt (Abstand 24 = zwei Schlaege), abwechselnd oben und unten
+ (GNAT,8,12,90,0,4),(GNAT,8,12,200,0,50),(GLOW,2,24,144,0,30),(WASP,4,24,100,28,48),(DRAG,2,24,100,80,72),(BAT,8,12,96,14,48),(GLOW,2,24,110,60,24),
+ (BEET,4,24,90,38,72),(WASP,4,12,86,0,2),(WASP,4,12,206,0,48),(GLOW,2,24,190,-90,24),(EYEB,4,24,96,32,72),(FELS,4,24,80,0,48),(WISP,4,24,200,-36,72),(GLOW,2,24,144,0,48)],light=14,fire=14,speed=18)
+lv("ZWISCHEN DEN RAEDERN",[ # Idee: Kolben oben und unten, die Luecke wandert
+ boden(5,34),decke(5,34),boden(2,2),decke(4,50),(GLOW,2,16,190,10,20),boden(4,2),decke(2,50),(GLOW,2,16,100,10,20),(FELS,5,16,80,0,50),boden(3,2),decke(3,40),(DRAG,3,18,100,40,70),
+ (MORT,3,30,214,0,60),(GLOW,2,16,144,0,20),decke(5,30),boden(5,30),(WASP,8,8,84,17,50),(BEET,3,18,96,48,70),(GLOW,2,20,130,30,40)],light=14,fire=13,speed=18)
+lv("SCHICHTWECHSEL",[ # Idee: Schwarm - Schicht fuer Schicht
+ (GNAT,20,5,90,0,6),(GNAT,20,5,144,0,6),(GNAT,20,5,200,0,20),(GLOW,3,12,100,44,10),(BAT,14,6,84,9,10),(WASP,12,6,206,-10,20),(GLOW,3,12,190,-44,10),(GNAT,30,4,84,4,14),
+ (DRAG,4,12,96,34,50),(BAT,16,5,206,-8,14),(GLOW,4,10,110,20,10),(WASP,14,5,84,9,20),(GNAT,30,4,206,-4,20),(EYEB,6,10,90,22,50),(GLOW,3,12,144,0,20)],light=20,fire=16,ev=(SWARM,5,60,3))
+lv("FUENF VOR ZWOELF",[ # Idee: Zeitlimit 70 s, Lichtkugeln geben Sekunden
+ (WASP,5,10,90,24,24),(GLOW,2,14,120,50,16),(DRAG,2,14,100,80,34),(GNAT,16,4,206,-7,20),(FELS,4,12,80,0,24),(GLOW,2,14,190,-60,16),(BAT,12,5,84,10,24),(BEET,3,16,96,48,40),
+ (GLOW,3,10,110,34,16),(EYEB,5,12,204,-28,34),(WASP,10,6,84,13,28),boden(3,24),(GLOW,2,14,100,30,16),(THIEF,4,12,90,36,34),(GNAT,20,4,84,6,20),(GLOW,3,10,180,-30,16),
+ (WISP,4,14,90,38,40),(BAT,12,5,206,-10,24),(GLOW,2,14,144,0,20),(DRAG,3,12,100,40,50)],speed=26,limit=70,light=16,fire=13,flags=FTIME,ev=(TIME,0,0,3))
+lv("DER UHRMACHER",[ # Boss Tick-Tack
+ (WASP,6,12,86,24,40),(WASP,6,12,206,-24,60),(GLOW,2,20,144,0,30),(DRAG,4,14,96,34,70),(BEET,4,12,86,40,80),(GLOW,3,14,190,-40,30),(MORT,3,24,214,0,50),(FELS,5,14,80,0,40),
+ (EYEB,6,10,90,22,60),(GLOW,3,14,100,40,30),(BAT,16,5,84,8,50),(THIEF,5,12,206,-28,60),(WISP,4,14,90,38,70),(GLOW,4,14,100,28,70)],light=14,fire=12,flags=BOSS)
+# ================= Welt 7: Blutmond - Jagd, dichte Rudel
+lv("ROTER MOND",[ # Idee: Boeen treiben Rudel vor sich her
+ (BAT,10,6,84,13,60),(BAT,10,6,206,-13,70),(GLOW,2,20,144,0,30),(SPIN,4,14,110,22,60),(EYEB,5,10,90,28,70),boden(4,40),(GLOW,2,18,100,40,20),(WASP,10,6,206,-13,60),
+ (THIEF,4,12,90,36,60),(GLOW,3,16,190,-40,30),(BEET,4,14,86,40,80),(BAT,16,4,144,0,60),(DRAG,3,14,100,40,70),(GLOW,2,20,120,40,40)],light=14,fire=13,speed=20,ev=(GUST,12,70,2))
+lv("WO DIE WOELFE SCHWEIGEN",[ # Idee: lange Ruhe, dann bricht es los
+ (GLOW,1,10,144,0,90),(SPIN,6,6,100,14,2),(EYEB,4,8,90,34,110),(GLOW,2,20,110,60,60),(BEET,5,8,84,32,2),(WASP,8,6,206,-15,120),(GLOW,2,20,190,-60,60),(DRAG,5,8,90,26,110),
+ (GLOW,2,16,130,30,60),(BAT,14,4,84,9,2),(THIEF,4,10,206,-30,110),(GLOW,3,14,100,44,50),(MORT,4,20,214,0,2),(WISP,4,12,90,30,110)],light=16,fire=12)
+lv("BLUTIGER NEBEL",[ # Idee: Finsternis, nur Augen und Irrlichter
+ (EYEB,3,20,90,50,50),(WISP,3,20,110,40,60),(GLOW,2,20,144,0,30),(SPIN,4,14,100,26,60),(EYEB,6,9,206,-24,60),(GLOW,2,20,100,80,30),(THIEF,5,12,84,30,60),(BAT,14,5,84,9,50),
+ (WISP,5,12,90,28,70),(GLOW,3,16,190,-40,30),(BEET,4,12,90,38,70),(DRAG,3,14,100,40,60),(EYEB,8,7,84,18,70),(GLOW,2,20,144,0,40)],light=14,fire=12,ev=(DARK,6,90,3))
+lv("JAGD DURCHS UNTERHOLZ",[ # Idee: Ranken und Diebe, wer stehen bleibt, verliert
+ boden(4,24),decke(3,24),(THIEF,4,10,100,30,40),(GLOW,2,14,110,60,20),boden(3,2),decke(3,30),(WASP,10,5,206,-13,40),(SPIN,5,12,100,20,50),(GLOW,2,14,190,-60,20),(THIEF,6,9,86,24,50),
+ decke(4,2),boden(2,30),(BAT,14,5,84,9,40),(GLOW,3,12,100,44,20),(EYEB,6,9,90,22,50),(FELS,5,12,80,0,40),(DRAG,4,12,96,34,60),(GLOW,2,20,144,0,40)],speed=22,light=22,fire=12,ev=(THIEVES,8,90,2))
+lv("DER BLUTGRAF",[ # Boss
+ (BAT,16,5,84,8,30),(BAT,16,5,206,-8,50),(GLOW,2,16,144,0,20),(EYEB,6,8,84,24,50),(BEET,5,10,86,30,70),(GLOW,3,12,190,-40,20),(DRAG,4,12,96,34,60),(THIEF,6,10,206,-24,60),
+ (WISP,5,12,90,28,60),(GLOW,3,12,100,40,20),(SPIN,6,9,90,20,50),(WASP,12,5,84,11,50),(MORT,4,18,214,0,60),(GLOW,4,14,110,24,70)],light=14,fire=11,flags=BOSS,ev=(DARK,50,30,2))
+# ================= Welt 8: Spiegelreich - alles doppelt, alles gespiegelt
+lv("VERKEHRTE WELT",[ # Idee: jede Welle kommt gleichzeitig mit ihrem Spiegelbild
+ (WASP,5,8,84,10,2),(WASP,5,8,210,-10,60),(GLOW,1,10,100,0,2),(GLOW,1,10,194,0,30),(DRAG,2,10,90,20,2),(DRAG,2,10,204,-20,70),(EYEB,3,10,84,16,2),(EYEB,3,10,210,-16,70),
+ boden(3,2),decke(3,40),(GLOW,2,16,144,0,20),(BEET,2,12,86,20,2),(BEET,2,12,208,-20,80),(BAT,8,5,84,7,2),(BAT,8,5,210,-7,60),(SPOR,2,14,100,20,2),(SPOR,2,14,194,-20,70),(GLOW,2,18,120,50,40)],light=14,fire=12)
+lv("TAUSEND SCHERBEN",[ # Idee: Splittersturm - Brocken und dichte Schwaerme
+ (FELS,6,10,80,0,30),(GNAT,24,4,84,5,20),(GLOW,2,14,120,50,20),(FELS,6,8,80,0,30),(WASP,10,5,206,-13,40),(EYEB,6,8,84,24,50),(GLOW,3,12,190,-40,20),(DRAG,4,10,96,34,50),
+ (FELS,8,8,80,0,30),(BAT,16,4,206,-8,40),(GLOW,2,14,100,40,20),(BEET,4,10,86,40,70),(SPOR,4,14,90,38,60),(GNAT,30,3,206,-4,30),(GLOW,3,14,110,34,40)],light=16,fire=12,speed=20,ev=(STORM,10,80,3))
+lv("OHNE SCHATTEN",[ # Idee: Schwarm der Spiegelbilder
+ (GNAT,24,4,84,5,8),(GNAT,24,4,210,-5,14),(GLOW,3,12,144,0,10),(WASP,12,5,84,11,14),(WASP,12,5,210,-11,20),(GLOW,3,10,110,34,10),(EYEB,8,7,84,18,40),(BAT,20,4,206,-6,20),
+ (GLOW,4,10,190,-26,10),(DRAG,5,9,90,28,50),(THIEF,6,9,86,24,40),(GNAT,40,3,84,3,20),(GLOW,3,12,100,44,10),(WISP,5,10,90,28,50),(BAT,20,4,84,6,30)],light=22,fire=14,ev=(SWARM,5,90,4))
+lv("DER LETZTE SPIEGEL",[ # Idee: gebaut fuer das Zeit-Echo, schwerste Doppelgruppen
+ (BEET,2,10,84,16,2),(BEET,2,10,210,-16,80),(GLOW,2,14,144,0,30),(MORT,3,16,214,0,2),(SPIN,4,10,90,14,80),(DRAG,3,9,88,14,2),(DRAG,3,9,206,-14,80),(GLOW,2,14,100,80,30),
+ (WISP,3,10,88,14,2),(WISP,3,10,206,-14,80),boden(3,2),decke(3,30),(EYEB,4,8,84,10,2),(EYEB,4,8,210,-10,80),(GLOW,3,12,120,24,30),(THIEF,4,8,84,10,2),(BEET,3,10,210,-14,90)],light=16,fire=11)
+lv("ICH GEGEN MICH",[ # Boss Spiegelfalter
+ (GNAT,30,3,84,4,20),(WASP,12,5,208,-10,40),(GLOW,2,14,120,50,20),(EYEB,8,7,84,18,50),(DRAG,5,9,90,28,50),(GLOW,3,12,100,44,20),(BEET,5,10,86,30,70),(SPOR,4,12,90,38,50),
+ (THIEF,6,9,206,-24,50),(GLOW,3,12,190,-40,20),(MORT,4,16,214,0,40),(WISP,5,10,90,28,50),(BAT,24,4,84,5,40),(FELS,6,9,80,0,40),(GLOW,4,12,100,28,70)],light=16,fire=11,flags=BOSS,ev=(DARK,60,30,2))
+# ================= 41: Endkampf
 lv("DER ZERBROCHENE MOND",[ # kurzer Anflug durch die Scherben, dann gehoert die Buehne dem Endboss
  (GLOW,6,14,100,16,50),(GNAT,12,6,86,10,20),(BEET,2,16,96,90,60),(EYEB,4,12,90,34,60),(GLOW,4,14,190,-28,80)],world=3,pal=3,speed=24,light=32,fire=11,flags=BOSS|FFINAL)
 XF=[1.25,.875,1.25,.5,.4375,1.0,.75,.625,.75,1.4,.5,1.25,1.25,1.0]
 # ================= neue Gegner und Hindernisse: Level -> (Platz in der Liste, Welle). Saeulen: Anzahl Stuecke, Abstand 1
-def boden(n,p=60): return (DORN,n,1,220,-20,p)
-def decke(n,p=60): return (DORN,n,1,80,20,p)
 ADD={0:[(9,(SPIN,1,10,120,0,80))],
  1:[(3,(SPIN,2,50,110,40,80)),(8,boden(2)),(13,(SPIN,2,40,120,30,60))],
  2:[(2,boden(3,30)),(3,decke(3,60)),(7,(SPIN,2,40,110,40,80)),(11,boden(4,60))],
@@ -115,13 +181,14 @@ ADD={0:[(9,(SPIN,1,10,120,0,80))],
  17:[(4,(SPOR,4,26,90,36,60)),(8,(DRAG,3,16,100,44,70)),(12,boden(4,40)),(14,(SPIN,4,16,120,14,60))],
  18:[(4,boden(3,2)),(5,decke(3,80)),(10,(DRAG,2,12,90,100,80)),(15,(MORT,2,30,214,0,20)),(16,(FELS,4,20,80,0,70))],
  19:[(4,(DRAG,3,16,100,40,60)),(7,(MORT,3,30,214,0,60)),(10,(SPOR,4,20,90,36,60)),(13,(FELS,5,14,80,0,50)),(16,boden(3,20)),(17,decke(3,50))],
- 20:[(3,(DRAG,3,16,100,40,60)),(5,(FELS,5,14,80,0,50))]}
-MINI={1,3,5,7,11,12,15,18}
-HP={10:1,11:1,12:1,13:0,14:1,15:1,16:0,17:1,18:1,19:2}
+ 40:[(3,(DRAG,3,16,100,40,60)),(5,(FELS,5,14,80,0,50))]}
+MINI={1,3,5,7,11,12,15,18, 21,22,25,26,30,31,33,36,38}
+HP={10:1,11:1,12:1,13:0,14:1,15:1,16:0,17:1,18:1,19:2, 20:1,21:1,22:1,24:1,25:1,26:2,27:0,28:0,29:2,30:1,31:2,32:2,33:1,34:2,35:2,36:1,37:0,38:3,39:2,40:1}
 # Laenge in Sekunden (Byte 15): danach endet das Level bzw. kommt der Boss; reichen die Wellen nicht, kommen sie gespiegelt wieder
-LEN=[60,66,72,78,84, 88,92,96,66,104, 108,112,116,68,124, 128,132,138,144,150, 40]
+LEN=[60,66,72,78,84, 88,92,96,66,104, 108,112,116,68,124, 128,132,138,144,150, 120,126,130,70,140, 132,138,140,66,150, 142,146,150,154,160, 150,156,160,166,176, 40]
 for i,a in ADD.items():
     for k,(pos,w) in enumerate(a): L[i]['w'].insert(pos,w)
+assert len(L)==41
 for i in MINI: L[i]['flags']|=FMINI
 for i,h in HP.items(): L[i]['hp']=h
 def sim(w,surv=.55):
@@ -136,7 +203,7 @@ def sim(w,surv=.55):
             live.append(t+180/XF[ty]*surv);mx=max(mx,len(live))
         t+=p*2
     return t/50,mx,stall/50
-TARGET=[66,70,72,74,78, 72,76,78,66,82, 78,80,82,68,86, 84,80,88,86,96, 40]
+TARGET=[66,70,72,74,78, 72,76,78,66,82, 78,80,82,68,86, 84,80,88,86,96, 84,86,88,70,86, 86,90,84,68,90, 86,90,90,88,92, 88,86,88,92,96, 40]
 NOMIRROR={10}
 def reprise(w,goal,mir):
     'zweiter Teil: die Wellen kehren gespiegelt, dichter und mit kleinen Zugaben wieder, bis die Zeit fast reicht'
@@ -166,20 +233,20 @@ def build():
             assert 0<n<128 and 0<iv<256 and 0<p<256 and -128<=dy<128
         g=sum(w[1] for w in l['w'] if w[0]==GLOW);dur,mx,st=sim(l['w'])
         nm=l['name'];assert len(nm)<=24
-        h=bytes([l['world'],l['song'] or l['world']+2,l['speed'],l['flags'],*l['ev'],l['pal'],l['limit'],l['light'],l['hp'],l['fire'],(g*3+3)//4,len(l['w']),LEN[i]])
+        h=bytes([l['world'],l['song'] or l['world']%4+2,l['speed'],l['flags'],*l['ev'],l['pal'],l['limit'],l['light'],l['hp'],l['fire'],(g*3+3)//4,len(l['w']),LEN[i]])
         w=b''.join(bytes([a,b,c,d,e&255,f]) for a,b,c,d,e,f in l['w'])+b'\xff'
         d=h+bytes(40)+w;assert len(d)<=256,(nm,len(d))
-        assert i==20 or 60<=dur<=100,(nm,dur)
+        assert i==40 or 60<=dur<=100,(nm,dur)
         print(f'{i:2d} {l["world"]+1}   {dur:5.1f}s {mx:3d} {st:4.1f} {len(d):4d} {g:3d}   {nm} (roh {raw:.0f}s)')
         out+=d.ljust(256,b'\0')
     open('levels.bin','wb').write(out)
-    c='; erzeugt von levels.py\nLV_COUNT=20\nLV_FINAL=20\nLV_SIZE=256\n'
+    c='; erzeugt von levels.py\nLV_COUNT=40\nLV_FINAL=40\nLV_SIZE=256\n'
     for i,n in enumerate('WORLD SONG SPEED FLAGS EVENT EVSTART EVLEN EVPAR PAL LIMIT LIGHT HP FIRE ORBS WAVES WOFS'.split()): c+=f'LV_{n}={i}\n'
     c+='LV_NAME=16\nLV_WAVE=56\nLF_BOSS=1\nLF_BONUS=2\nLF_TIME=4\nLF_FINAL=8\nLF_MINI=32\n'
     for i,n in enumerate('NONE DARK STORM SWARM THIEVES TIME DREAM GUST'.split()): c+=f'EV_{n}={i}\n'
     open('levels.inc','w').write(c)
-    s='; erzeugt von levels.py: Zeiger auf die Namen (Texte: ../src/lang.py)\nlnL: .byte '+','.join(f'<ln{i}' for i in range(21))+'\nlnH: .byte '+','.join(f'>ln{i}' for i in range(21))+'\n'
-    s+='wnL: .byte '+','.join(f'<wn{i}' for i in range(5))+'\nwnH: .byte '+','.join(f'>wn{i}' for i in range(5))+'\n'
-    s+='lvEv: .byte '+','.join(str(l['ev'][0]) for l in L)+'\n'
+    s='; erzeugt von levels.py: Zeiger auf die Namen (Texte: ../src/lang.py)\nlnL: .byte '+','.join(f'<ln{i}' for i in range(42))+'\nlnH: .byte '+','.join(f'>ln{i}' for i in range(42))+'\n'
+    s+='wnL: .byte '+','.join(f'<wn{i}' for i in range(9))+'\nwnH: .byte '+','.join(f'>wn{i}' for i in range(9))+'\n'
+    s+='lvEv: .byte '+','.join(str(l['ev'][0]) for l in L)+',0\n'
     open('names.inc','w').write(s)
 build()

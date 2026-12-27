@@ -1,7 +1,9 @@
 ; ============================================================ save.s - Spielstand, residenter Teil (in main einbinden)
-; svb: Kennung 4, svF 21 (Bit 7 geschafft, Bit 0-1 Sterne), svHi 3 (BCD), svOpt, svNode, Pruefsumme 2 = 32 Byte
-svb: .byte "NFU1"
-svF: .res 21,0
+; svb: Kennung 4, svF 41 (Bit 7 geschafft, Bit 0-1 Sterne), svHi 3 (BCD), svOpt Sprache, svNode, Pruefsumme 2 = 52 Byte
+; (bis 1.4: NFU1 mit 21 Leveln, 32 Byte; menu.s wandelt um)
+SVN=52
+svb: .byte "NFU2"
+svF: .res 41,0
 svHi: .byte 0,$50,0
 svOpt: .byte 0
 svNode: .byte 0
@@ -35,14 +37,14 @@ svdma: pha
  rts
 svt: .word svb,0
  .byte $f2
- .word 32
+ .word SVN
  .byte 0
-; Pruefsumme ueber die ersten 30 Byte -> A (lo), Y (hi)
-sv_sum: lda #$5a
+; Pruefsumme ueber die ersten SVN-2 Byte (sv_sumx: X+1 Byte) -> A (lo), Y (hi)
+sv_sum: ldx #SVN-3
+sv_sumx: lda #$5a
  sta t0
  lda #$c3
  sta t1
- ldx #29
 : lda svb,x
  clc
  adc t0
@@ -72,13 +74,13 @@ sv_chk: ldx #3
  rts
 svno: clc
  rts
-svm: .byte "NFU1"
+svm: .byte "NFU2"
 ; beim Start: Stand holen oder neu anlegen
 sv_boot: lda #$91
  jsr svdma
  jsr sv_chk
  bcs svr
-sv_new: ldx #31
+sv_new: ldx #SVN-1
  lda #0
 : sta svb,x
  dex

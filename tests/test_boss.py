@@ -2,8 +2,8 @@
 from harness import *
 import sys
 mkreu();ok=True
-for lv in (4,9,14,19):
-    N=9000;fr=range(600,N,20)
+for lv in map(int,sys.argv[1:] or [4,9,14,19,24,29,34,39,40]):
+    N=9000 if lv<19 else 16000;fr=range(600,N,20)
     # Wellen ueberspringen: Zeiger auf das Endezeichen der Liste
     d0=open(R+'/world/levels.bin','rb').read()[lv*256:lv*256+256];e=56
     while d0[e]!=255:e+=6

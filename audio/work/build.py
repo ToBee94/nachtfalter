@@ -137,7 +137,12 @@ def song(name,sp,chords,pp,ch,fl,fr,thr=(0,1,0,0,1,0),force=3,rpc=16):
     for o in os_:
         if o[2] and cl%o[2]: print('   !! loop mismatch',o[2],cl)
     songs.append((name,sp,rpc,force,c,[o[0] for o in os_],thr,fl,fr))
-exec(open(D+'/songs.py').read())
+# SATZ=2: Musik der zweiten Karte. songs2.py ersetzt die Stuecke 2-5, alles andere bleibt gleich
+SATZ=int(os.environ.get('SATZ','1'));Q=open(D+'/songs.py').read()
+if SATZ==2:
+    i=Q.index('# ---------------------------------------------------------------- 2 dusk');j=Q.index('# ---------------------------------------------------------------- 6 boss')
+    Q=Q[:i]+open(D+'/songs2.py').read()+Q[j:]
+exec(Q)
 # ---- effects: vol<<4|release, prio, segments (ctrl, freq hi or 'note', delta*32, frames)
 FX=[
  (0x33,2,[(0x11,'E7',-90,2),(0x10,0,-90,2)]),                                              #0 shot
@@ -195,7 +200,7 @@ def _emit():
         for j in range(6): out('\t.word au_or%d_%d'%(i,j))
         byt('',thr);byt('',fl);byt('',fr);byt('au_ch%d'%i,c)
         for j in range(6): byt('au_or%d_%d'%(i,j),os_[j])
-    open(D+'/../audio.s','w').write(code+'\n'.join(R)+'\n')
+    open(D+('/../audio2.s' if SATZ==2 else '/../audio.s'),'w').write(code+'\n'.join(R)+'\n')
     print('patterns',len(pats),'pattern bytes',sum(map(len,pats)),'waves',len(w),'ins',len(order))
 assert len(pats)<=128
 _emit()

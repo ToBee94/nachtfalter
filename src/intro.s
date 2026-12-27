@@ -197,7 +197,7 @@ srow: .byte 5,7,9,11,14,17,19
 stL: .byte <s1,<s2,<s3,<s4,<s5,<s6,<s7
 stH: .byte >s1,>s2,>s3,>s4,>s5,>s6,>s7
 ; ============================================================ Sprachauswahl
-; Der Falter fliegt zur gewaehlten Zeile. Danach: Paket nach $A000 entpacken, ins REU $F4:0000, Texte holen
+; Der Falter fliegt zur gewaehlten Zeile. Danach: Leveldaten ($8800) und Sprachpaket ($A000) entpacken, ins REU $F7, Texte holen
 wahl: TXT 3,9,wT1
  TXT 5,13,wT2
  TXT 22,9,wT3
@@ -327,23 +327,16 @@ wa9: lda #5
  beq :+
  sta svOpt
  jsr sv_store
-: lda wsel           ; Tabellenplatz 15 + Sprache
- asl
- adc wsel
- asl
- adc #90
- tax
- jsr unpk
- ldx #6
-: lda wdm,x
- sta $df02,x
- dex
- bpl :-
- inx
- stx $df09
- stx $df0a
- lda #$90
- sta $df01
+: lda #28            ; Leveldaten
+ jsr loadst
+ ldx #wdl-wdm
+ jsr wdma
+ lda wsel
+ clc
+ adc #23
+ jsr loadst
+ ldx #0
+ jsr wdma
  lda #<lgmain
  ldy #>lgmain
  jsr langd
@@ -357,9 +350,26 @@ wa9: lda #5
  lda #1
  sta nolit
  rts
-wdm: .word $a000,0
- .byte $f4
+wdma: ldy #0
+: lda wdm,x
+ sta $df02,y
+ inx
+ iny
+ cpy #7
+ bne :-
+ lda #0
+ sta $df09
+ sta $df0a
+ lda #$90
+ sta $df01
+ rts
+wdm: .word $a000,$4000
+ .byte $f7
  .word LANGLEN
+wdl: .word $8800,0
+ .byte $f7
+ .word 41*256
+.assert * < $8800, error, "Intro ueberschreibt den Entpackplatz"
 wsel: .byte 0
 wy: .byte 0
 wcy: .byte 7,7,1,1,1,7,7,10

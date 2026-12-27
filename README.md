@@ -27,13 +27,13 @@ Einstellungen am Ultimate 64 (F2):
 | SID 1 / SID 2 | `$D400` / `$D420` |
 | Bild | PAL |
 
-Nacheinander starten: `NFDATEN1.prg`, `NFDATEN2.prg`, `NFDATEN3.prg`, `Nachtfalter_Ultimate.prg`.
+Nacheinander starten: `NFDATEN1.prg`, `NFDATEN2.prg`, `Nachtfalter_Ultimate.prg`.
 Die Daten bleiben bis zum Ausschalten im REU. 
 
 Bequemer: `Nachtfalter_Ultimate.d64` in Laufwerk 8 einhängen und nur `Nachtfalter_Ultimate.prg` starten, oder ganz von Diskette mit `LOAD"*",8,1` und `RUN`.
 Dann erscheint das Ladebild: Der Falter fliegt durchs Bild und bringt das Licht zurück.
 
-**Nach jedem neuen Build alle NFDATEN-Dateien neu starten**, sonst passen Daten und Programm nicht zusammen.
+**Nach jedem neuen Build beide NFDATEN-Dateien neu starten**, sonst passen Daten und Programm nicht zusammen.
 
 ## Welten
 

@@ -10,7 +10,7 @@
 - Kürzerer Code: immer 9 Zeichen, mit Rekord. Codes und Spielstände aus 1.x gelten weiter
 
 ### Geändert
-- Neuer Packer: Die Daten brauchen rund ein Drittel weniger Platz
+- Neuer Packer: Die Daten brauchen rund ein Drittel weniger Platz, es sind wieder nur zwei NFDATEN-Dateien
 - Der Endkampf liegt am Ende von Welt 16
 
 ### Behoben

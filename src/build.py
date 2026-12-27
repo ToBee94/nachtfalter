@@ -115,4 +115,7 @@ if not NL:
     print('frei auf Diskette',mkdisk.make('../dist/Nachtfalter_Ultimate.d64','boot.prg',[f'{out}/NFDATA{k+1}' for k in range(len(chunks+mc))],il=9,skew=14))
 import shutil
 if not NL:
+    for f in os.listdir('../dist'):                 # keine alten Teile liegen lassen
+        if re.match(r'NFDATEN\d*\.prg$',f): os.remove('../dist/'+f)
+    assert NP==2,'Zahl der NFDATEN-Dateien geaendert: Texte in ldr.s und README anpassen'
     for i in range(NP): shutil.copy(f'../dist/loader/NFDATEN{i+1}.PRG',f'../dist/NFDATEN{i+1}.prg')

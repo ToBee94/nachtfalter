@@ -31,6 +31,7 @@ gfx:
 test: emu/u64
 	$(PY) tests/test_code.py
 	$(PY) tests/test_spawn.py
+	$(PY) tests/test_daten.py
 	$(PY) tests/test_boot.py
 	$(PY) tests/test_boss.py
 	$(PY) tests/test_level.py

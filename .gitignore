@@ -51,3 +51,4 @@ src/leer.bin
 world/karlab.inc
 world/kartab.inc
 world/*.cfg
+src/ptab.inc

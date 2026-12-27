@@ -1,9 +1,9 @@
 ; ============================================================ save.s - Spielstand, residenter Teil (in main einbinden)
-; svb: Kennung 4, svF 41 (Bit 7 geschafft, Bit 0-1 Sterne), svHi 3 (BCD), svOpt Sprache, svNode, Pruefsumme 2 = 52 Byte
-; (bis 1.4: NFU1 mit 21 Leveln, 32 Byte; menu.s wandelt um)
-SVN=52
-svb: .byte "NFU2"
-svF: .res 41,0
+; svb: Kennung 4, svF 88 (Bit 7 geschafft, Bit 0-1 Sterne), svHi 3 (BCD), svOpt Sprache, svNode, Pruefsumme 2 = 99 Byte
+; (NFU1 bis 1.4: 21 Level, 32 Byte; NFU2 in 1.5: 41 Level, 52 Byte; menu.s wandelt um)
+SVN=99
+svb: .byte "NFU3"
+svF: .res 88,0
 svHi: .byte 0,$50,0
 svOpt: .byte 0
 svNode: .byte 0
@@ -74,7 +74,7 @@ sv_chk: ldx #3
  rts
 svno: clc
  rts
-svm: .byte "NFU2"
+svm: .byte "NFU3"
 ; beim Start: Stand holen oder neu anlegen
 sv_boot: lda #$91
  jsr svdma

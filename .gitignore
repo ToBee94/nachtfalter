@@ -4,6 +4,10 @@ dist/
 *.lbl
 *.map
 src/pk
+src/pk2
+src/items.inc
+world/txt_kart.inc
+world/ov_karte.bin
 src/*.bin
 src/*.pkl
 src/main.prg
@@ -16,7 +20,6 @@ src/lang?.bin
 world/txt_map.inc
 src/aud.s
 src/aud2.lbl
-src/ptab.inc
 src/aulab.inc
 src/mainlab.inc
 src/*.cfg
@@ -45,3 +48,6 @@ __pycache__/
 *.ppm
 *.wav
 src/leer.bin
+world/karlab.inc
+world/kartab.inc
+world/*.cfg

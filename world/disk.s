@@ -145,6 +145,8 @@ dkload: lda #nR2-nR
  beq dkend
  cmp #32            ; Stand bis Version 1.4
  beq dkend
+ cmp #52            ; Version 1.5
+ beq dkend
 dkbad: lda #4
  .byte $2c
 dkfail: lda #2

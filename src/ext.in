@@ -1,4 +1,5 @@
 .setcpu "6502"
+SCRN=$4000
 .include "mainlab.inc"
 .include "macros.inc"
 .repeat 64,i
@@ -22,11 +23,14 @@ zb: .byte l2
  jmp spor
  jmp thrd
  jmp sprache
-nb: .byte 92,92,56,56,92,92,92,56 ; erster Zeiger der Welt-Sprites
-doC: .byte 5,3,10,8,10,12,2,14   ; Farbe Hindernis
-feC: .byte 8,3,13,2,4,12,10,15   ; Farbe Brocken
-msT: .byte 0,1,2,3,2,3,0,1       ; Bewegung des Minibosses
+ jmp tormal
+ jmp torfarb
+nb: .byte 92,92,56,56,92,92,92,56, 92,92,56,56,92,92,92,92 ; erster Zeiger der Welt-Sprites
+doC: .byte 5,3,10,8,10,12,2,14, 14,13,4,2,6,5,3,15   ; Farbe Hindernis
+feC: .byte 8,3,13,2,4,12,10,15, 3,13,14,8,5,13,14,7   ; Farbe Brocken
+msT: .byte 0,1,2,3,2,3,0,1, 0,3,2,1,2,3,0,1       ; Bewegung des Minibosses
 event: jsr feuer
+ jsr torlog
  lda bM            ; Uhr steht beim Miniboss
  cmp #1
  bne *+3
@@ -345,6 +349,9 @@ swa: lda lvl+1,y
  sta wDy
  lda lvl+3,y
  sta wY
+ lda lvl,y         ; Einfluege: x bleibt, unten statt oben (bei sw3)
+ and #$c0
+ bne sw5
  lda wPass
  lsr
  bcc sw5
@@ -358,7 +365,12 @@ swa: lda lvl+1,y
 sw5: lda #1
  sta wTim
  rts
-sw8: ldx #19       ; Feld leer?
+sw8: lda tX          ; Feld leer?
+ ora tX+1
+ ora tX+2
+ ora tX+3
+ bne sw7a
+ ldx #19
 sw6: lda oT,x
  bne sw7
  dex
@@ -377,7 +389,8 @@ sw11: lda #2            ; Level ohne Boss geschafft
  sta state
  lda #40
  sta dead
-sw7: rts
+sw7:
+sw7a: rts
 sw3: dec wTim
  bne sw7
  ldy wtp
@@ -385,6 +398,9 @@ sw3: dec wTim
  sta wTim
  lda lvl,y
  sta t1
+ and #63
+ cmp #24
+ bcs swt
  ldx #19
 sw12: lda oT,x
  beq sw13
@@ -401,8 +417,37 @@ sw13: lda wY
  lda lvl+5,y
  sta t2
  lda t1
+ and #63
  jsr mkfoe
- lda lvl+4         ; Traumlevel: Gluehkaefer sind Lichtkugeln
+ lda t1            ; Einflug von oben ($40) oder unten ($80)
+ and #$c0
+ beq swe9
+ sta t0
+ lda wPass
+ lsr
+ lda t0
+ bcc :+
+ eor #$c0
+: asl               ; C = von unten
+ lda wYs
+ sta oX,x
+ lda wCnt
+ and #3
+ asl
+ asl
+ asl
+ bcs swe1
+ adc #14
+ sta oE-10,x
+ lda #67
+ bne swe2
+swe1: adc #$80+21
+ sta oE-10,x
+ lda #244
+swe2: sta oY,x
+ lda #9
+ sta oF,x
+swe9: lda lvl+4         ; Traumlevel: Gluehkaefer sind Lichtkugeln
  cmp #6
  bne sw14
  lda #0
@@ -417,6 +462,652 @@ sw14: dec wCnt
  adc #6
  sta wtp
  rts
+; Felstor: Typ 24-31 = Luecke 0-3, +4 wandert; Tunnel: Typ 32-35, die Stuecke haengen aneinander
+swt: lda #181
+ sta swX
+ lda #0
+ sta swK
+ lda t1
+ and #32
+ beq swt2
+ ldx tL
+ lda tX,x
+ beq swt2
+ lda tW,x
+ cmp #17
+ bcc swt2
+ lda tX,x
+ clc
+ adc tW,x
+ bcs swt1            ; Vorgaenger ragt noch rechts hinaus
+ cmp #182
+ bcs swt1
+ cmp #170
+ bcc swt2
+ sta swX
+ inc swK
+ bne swt2
+swt1: inc wTim
+ rts
+swX: .byte 0
+swK: .byte 0
+swt2: ldx #3
+: lda tX,x
+ beq :+
+ dex
+ bpl :-
+ inc wTim
+ rts
+: lda swX
+ sta tX,x
+ lda swK
+ sta tK,x
+ stx tL
+ lda t1
+ and #32
+ beq :+
+ lda #60-16
+: clc
+ adc #16
+ sta tW,x
+ lda wY
+ sec
+ sbc #40
+ sta tY,x
+ lda wY
+ clc
+ adc wDy
+ sta wY
+ lda lvl+5,y
+ sta t2
+ lda t1
+ and #7
+ tay
+ lda torG,y
+ sta tG,x
+ jmp sw14
+torG: .byte 42,36,31,27,42+128,36+128,31+128,27+128
+; Tor x: Luecke -> t2 (oben), t3 (unten)
+torl: lda #0
+ sta t3
+ lda tG,x
+ bpl :+
+ txa                 ; wandert: 16 Zeilen auf und ab
+ lsr
+ ror
+ ror
+ clc
+ adc frm
+ tay
+ lda sinT,y
+ jsr asr3
+ sta t3
+: lda tG,x
+ and #$7f
+ sta t4
+ lda t3
+ clc
+ adc tY,x
+ sta t3
+ sec
+ sbc t4
+ sta t2
+ lda t3
+ clc
+ adc t4
+ sta t3
+ rts
+; Tore bewegen, Falter und Schuesse pruefen (jedes Bild)
+torlog: ldx #3
+tl1: lda tX,x
+ bne *+5
+ jmp tl9
+ lda bSl+2           ; so schnell wie der Boden
+ sta t0
+ lda bSh+2
+ lsr
+ sta t1
+ ror t0
+ lda tXl,x
+ sec
+ sbc t0
+ sta tXl,x
+ lda tX,x
+ sbc t1
+ sta tX,x
+ bcc tl2
+ cmp #5
+ bcs tl3
+tl2: sta t0              ; links hinaus: Breite schrumpft, bis nichts mehr zu sehen ist
+ lda #5
+ sec
+ sbc t0
+ sta t0
+ lda tW,x
+ sbc t0
+ sta tW,x
+ bcc :+
+ cmp #17
+ bcc :+
+ lda #5
+ sta tX,x
+ bne tl3
+: lda #0
+ sta tX,x
+ jmp tl9
+tl3: jsr torl
+ ldy #41             ; Schuesse prallen am Fels ab
+tl4: lda oT,y
+ cmp #2
+ beq tl5
+ cmp #4
+ bne tl6
+tl5: lda oX,y
+ clc
+ adc #14
+ sec
+ sbc tX,x
+ cmp tW,x
+ bcs tl6
+ lda oY,y
+ sec
+ sbc #40
+ cmp t2
+ bcc tl7
+ cmp t3
+ bcc tl6
+tl7: lda #0
+ sta oT,y
+tl6: dey
+ bne tl4
+ lda oT              ; Falter
+ beq tl9
+ lda inv
+ ora dead
+ bne tl9
+ lda oX
+ clc
+ adc #12
+ sec
+ sbc tX,x
+ bcc :+               ; noch links davon? drei Punkte Rand
+ cmp tW,x
+ bcs tl9
+ bcc tlh
+: cmp #<-5
+ bcc tl9
+tlh:
+ lda oY
+ sec
+ sbc #46
+ cmp t2
+ bcc tl8
+ adc #11
+ cmp t3
+ bcc tl9
+tl8: txa
+ pha
+ jsr ouch
+ pla
+ tax
+tl9: dex
+ bmi *+5
+ jmp tl1
+ rts
+; Tore zeichnen: aufgerufen nach dem Einfaerben. Fels steht in Zellen, die Kanten pixelgenau
+tormal: lda fin
+ bne tm0
+ lda tX
+ ora tX+1
+ ora tX+2
+ ora tX+3
+ bne tm1
+ lda torA
+ bne tm1a
+tm0: rts
+tm1: lda #1
+tm1a: sta torA
+ lda #0
+ sta torP
+ lda #2
+ sta torR0
+ ldx #0              ; Himmel und Berge haben feste Farben: zuruecksetzen
+: lda cSk
+ sta SCRN+80,x
+ lda cSk+1
+ sta $d800+80,x
+ inx
+ bne :-
+ ldx #23
+: lda cSk
+ sta SCRN+336,x
+ lda cSk+1
+ sta $d800+336,x
+ dex
+ bpl :-
+ ldx #199
+: lda cSk+2
+ sta SCRN+360,x
+ lda cSk+3
+ sta $d800+360,x
+ dex
+ cpx #255
+ bne :-
+ lda tX
+ ora tX+1
+ ora tX+2
+ ora tX+3
+ sta torA
+tmall: ldx stage
+ lda toC,x
+ sta tmc+1
+ lda toG,x
+ sta tmg+1
+tmal2: ldx #3
+: lda tX,x
+ beq :+
+ jsr torl
+ lda t2
+ sta torO,x
+ lda t3
+ sta torU,x
+: dex
+ bpl :--
+ lda torR0
+tm3: sta torR            ; reihenweise von oben, damit der Strahl nie ueberholt
+ asl
+ asl
+ asl
+ sta t0              ; erste Bildzeile der Reihe
+ ldx #3
+tm2: lda tX,x
+ beq tm8
+ lda torO,x
+ sec
+ sbc t0
+ beq :+
+ bcs tm4             ; oberer Fels
+: lda t0
+ clc
+ adc #8
+ sec
+ sbc torU,x
+ beq tm8
+ bcc tm8
+ lda torU,x          ; unterer Fels: Zeilen ab torU
+ sec
+ sbc t0
+ bcs :+
+ lda #0
+: sta tmA
+ lda torU,x
+ sec
+ sbc t0
+ sta tmE
+ lda #1
+ sta tmD            ; liegt die Kante in dieser Reihe? sonst > 7
+ lda #8
+ sta tmB
+ bne tm5
+tm4: ldy #0
+ sty tmA
+ tay
+ dey
+ sty tmE
+ ldy #$ff
+ sty tmD
+ cmp #8
+ bcc :+
+ lda #8
+: sta tmB
+tm5: stx torI
+ lda tW,x
+ sta tmW
+ sec
+ sbc #4
+ ldy tK,x
+ sty tmF
+ cmp #13
+ bcc :+
+ lda #255            ; Tunnel: rechts kein Halbdunkel
+: sta tmS
+ jsr tmrow
+ ldx torI
+tm8: dex
+ bpl tm2
+ ldx torR
+ inx
+ txa
+ cpx #25
+ bne tm3
+ rts
+torO: .byte 0,0,0,0
+torU: .byte 0,0,0,0
+; zweiter Durchgang: traegt fuer die unteren Reihen Lichtstufe 8 ein, colors macht daraus die Felsfarben
+torfarb: lda fin
+ bne tmrr
+ lda torA
+ beq tmrr
+ lda #14
+ sta torR0
+ sta torP
+ ldx stage
+ lda toC,x
+ sta lF1+8
+ sta lG1+8
+ lda toG,x
+ sta lF2+8
+ sta lG2+8
+ lda #8
+ sta tmc+1
+ sta tmg+1
+ jmp tmal2
+tmrr: rts
+torP: .byte 0
+torR0: .byte 0
+; eine Reihe Fels: Zeilen tmA bis tmB-1
+tmrow: ldy torR
+ lda ltl,y
+ sta sp2
+ sta sp3
+ lda torP
+ beq :+
+ lda lth,y
+ sta sp2+1
+ sta sp3+1
+ bne tmrz
+: lda lth,y
+ clc
+ adc #((>SCRN)-$C9)&$ff
+ sta sp2+1
+ clc
+ adc #($D8-(>SCRN))
+ sta sp3+1
+tmrz:
+ ldx t0
+ lda ylo,x
+ sta sp1
+ lda yhi,x
+ sta sp1+1
+ ldx torI            ; zackige Kante; Tunnelstuecke schliessen buendig an
+ lda tK,x
+ bne tmj1
+ tya
+ and #7
+ tax
+ lda torE,x
+ ldx torI
+ pha
+ lda tW,x
+ cmp #17
+ pla
+ bcc tmj2
+ eor #$ff            ; Tunnelanfang: rechts bleibt die Kante stehen
+ sec
+ adc tmW
+ sta tmW
+ tya
+ and #7
+ tax
+ lda torE,x
+ ldx torI
+ .byte $2c
+tmj1: lda #0
+tmj2: sta t5
+ lda tX,x
+ clc
+ adc t5
+ sec
+ sbc sc2,y
+ sta t5              ; linke Kante + 20
+ lda #0
+ sta t6              ; Pixel im Fels
+tmc0: lda t5
+ sec
+ sbc #20
+ bcc tmn             ; links draussen: Pixel weiter
+ cmp #160
+ bcs tmr
+ and #3
+ sta t7              ; Unterpixel
+ lda t5
+ sbc #20-1
+ lsr
+ lsr
+ tay
+ jmp tmz
+tmn: inc t5
+ inc t6
+ lda t6
+ cmp tmW
+ bne tmc0
+tmr: rts
+tmz: ; Zelle Y, Unterpixel t7, noch 16-t6 Pixel
+tmc: lda #0
+ sta (sp2),y
+tmg: lda #0
+ sta (sp3),y
+ tya
+ pha
+ lda #0              ; Zeiger auf die Zelle
+ sta sp0+1
+ tya
+ asl
+ asl
+ asl
+ rol sp0+1
+ clc
+ adc sp1
+ sta sp0
+ lda sp0+1
+ adc sp1+1
+ sta sp0+1
+ ldx t7              ; Maske: Pixel t7..3, hoechstens 16-t6
+ lda tmF             ; Tunnel: ans Vorgaengerstueck anschliessen
+ beq :+
+ lda t6
+ bne :+
+ lda #$ff
+ .byte $2c
+: lda torM,x
+ sta tmM
+ lda #4
+ sec
+ sbc t7
+ sta tmN
+ lda tmW
+ sec
+ sbc t6
+ cmp tmN
+ bcs :+
+ sta tmN
+ tax
+ lda torL,x          ; letzte Zelle: nur die ersten Pixel
+ bit tmS
+ bpl *+4
+ lda #$ff
+ sta tmM
+: lda t6             ; Lichtkante links
+ ora tmF
+ bne :+
+ lda torK,x
+ .byte $2c
+: lda #0
+ sta tmK
+ lda torP
+ bne tmx
+ ldy tmA
+ bne tmy
+ lda tmB
+ cmp #8
+ bne tmy
+ ldx t6              ; ganze Zelle: schneller Weg
+ cpx tmS
+ lda #0
+ bcc :+
+ lda #$22
+: ora tmK
+ sta tmK
+ lda t0
+ and #8
+ tax
+ .repeat 8,i
+ lda torT+i,x
+ ora tmK
+ and tmM
+ sta (sp0),y
+ iny
+ .endrepeat
+ jmp tmx
+tmy: cpy tmB
+ bcs tmx
+ tya
+ clc
+ adc t0
+ and #15
+ tax
+ lda torT,x
+ ldx t6
+ cpx tmS
+ bcc :+
+ ora #$22            ; rechte Seite im Halbdunkel gemustert
+: ora tmK
+ and tmM
+ sta (sp0),y
+ iny
+ bne tmy
+tmx: ldy tmE             ; Lichtkante an der Luecke
+ cpy #8
+ bcs :+
+ lda torP
+ bne :+
+ lda tmM
+ sta (sp0),y
+ tya                 ; zweite Zeile dahinter in Maserungsfarbe
+ clc
+ adc tmD
+ tay
+ cpy #8
+ bcs :+
+ lda tmM
+ and #$aa
+ sta (sp0),y
+: pla
+ tay
+ iny
+ lda t6
+ clc
+ adc tmN
+ sta t6
+ cmp tmW
+ bcs tmq
+ lda #0
+ sta t7
+ cpy #40
+ bcs tmq
+ lda tmW             ; Tunnel: volle Zellen am Stueck fuellen
+ cmp #17
+ bcc tmc
+ lda tmE
+ cmp #8
+ bcc tmc
+ lda tmB
+ sbc tmA
+ cmp #8
+ bne tmc
+ lda tmW
+ sec
+ sbc t6
+ lsr
+ lsr
+ beq tmc
+ sta tmN
+ tya
+ clc
+ adc tmN
+ cmp #41
+ bcc :+
+ tya
+ eor #$ff
+ clc
+ adc #41
+ sta tmN
+: tya
+ pha
+ ldx tmN
+: lda tmc+1
+ sta (sp2),y
+ lda tmg+1
+ sta (sp3),y
+ iny
+ dex
+ bne :-
+ pla
+ sty tmY
+ ldy torP
+ bne tmr9
+ ldy #0
+ sty sp0+1
+ asl
+ asl
+ asl
+ rol sp0+1
+ clc
+ adc sp1
+ sta sp0
+ lda sp0+1
+ adc sp1+1
+ sta sp0+1
+ lda tmN
+ sta tmK
+ lda t0
+ and #8
+ tax
+tmr1:
+ .repeat 8,i
+ lda torT+i,x
+ sta (sp0),y
+ iny
+ .endrepeat
+ bne :+
+ inc sp0+1
+: dec tmK
+ bne tmr1
+tmr9: ldy tmY
+ lda tmN
+ asl
+ asl
+ adc t6
+ sta t6
+ cmp tmW
+ bcs tmq
+ cpy #40
+ bcs tmq
+ jmp tmc
+tmq: rts
+torA: .byte 0
+torI: .byte 0
+torR: .byte 0
+tmA: .byte 0
+tmB: .byte 0
+tmM: .byte 0
+tmN: .byte 0
+tmK: .byte 0
+tmW: .byte 0
+tmS: .byte 0
+tmF: .byte 0
+tmE: .byte 0
+tmD: .byte 0
+tmY: .byte 0
+torE: .byte 0,1,1,0,<-1,0,1,<-1
+torM: .byte $ff,$3f,$0f,$03
+torL: .byte $00,$c0,$f0,$fc
+torK: .byte $f0,$3c,$0f,$03
+; Koerper 01, Maserung 10
+torT: .byte $55,$56,$55,$95,$59,$55,$55,$65,$55,$55,$96,$55,$55,$59,$55,$55
+;     Koerper/Maserung und Lichtkante je Welt
+toC: .byte $08,$06,$05,$02,$0e,$0b,$02,$04, $0e,$05,$04,$08,$06,$05,$04,$0b
+toG: .byte 10,1,13,7,3,10,10,15, 3,13,3,7,14,13,3,1
 ; ============================================================ neue Gegner
 nobj: lda oT,x
  sec
@@ -630,17 +1321,13 @@ miniini: lda #1
  sta bHP
  lda #12
  jsr sfx
- lda stage
- asl
- tax
- lda mnT,x
+ lda #<mnB
  sta sp2
- lda mnT+1,x
+ lda #>mnB
  sta sp2+1
  jmp setmsg
-mHp: .byte 40,55,70,85,95,105,115,125
-mCo: .byte 8,3,13,10,10,15,2,15
-mnT: .word mn1,mn2,mn3,mn4,mn5,mn6,mn7,mn8
+mHp: .byte 40,55,70,85,95,105,115,125,130,135,140,145,150,155,165,175
+mCo: .byte 8,3,13,10,10,15,2,15,14,13,4,8,5,12,14,4
 boss0: lda bM
  cmp #1
  beq mini
@@ -846,19 +1533,15 @@ bossini: lda #6
 : sta bHP
  lda #12
  jsr sfx
- lda stage
- asl
- tax
- lda bnT,x
+ lda #<bnB
  sta sp2
- lda bnT+1,x
+ lda #>bnB
  sta sp2+1
  jmp setmsg
  
-bHps: .byte 70,86,104,120,135,150,165,185
-bCo: .byte 10,14,13,4,5,8,2,15
-bPt: .byte P_SPID,P_KBAT,P_OWL,P_DARK,P_SPID,P_SPID,P_KBAT,P_DARK
-bnT: .word b1,b2,b3,b4,b5,b6,b7,b8
+bHps: .byte 70,86,104,120,135,150,165,185,190,200,208,216,224,232,242,254
+bCo: .byte 10,14,13,4,5,8,2,15,3,13,14,8,6,5,4,14
+bPt: .byte P_SPID,P_KBAT,P_OWL,P_DARK,P_SPID,P_SPID,P_KBAT,P_DARK,P_SPID,P_KBAT,P_OWL,P_DARK,P_SPID,P_SPID,P_SPID,P_SPID
 @BOSS@
 bdraw: lda bM
  cmp #1
@@ -947,23 +1630,29 @@ bd5: lda bAg
 sprache: lda #<lgext
  ldy #>lgext
  jsr langd
- lda #<LANGLN
+ lda #<LANGLN        ; Levelname: 25 Byte je Level
  sta lnj+2
  lda #>LANGLN
  sta lnj+3
+ lda #25
  ldx level
- beq slo2
-slo1: lda lnj+2
- clc
- adc #25
- sta lnj+2
- bcc :+
- inc lnj+3
-: dex
- bne slo1
-slo2: lda #<lnj
- ldy #>lnj
- jsr langd
+ jsr slo
+ lda #<LANGBN        ; Boss und Miniboss der Welt: je 80 Byte
+ sta bnj+2
+ lda #>LANGBN
+ sta bnj+3
+ lda #80
+ ldx stage
+ ldy #bnj-lnj
+ jsr slo0
+ lda #<LANGMN
+ sta mnj+2
+ lda #>LANGMN
+ sta mnj+3
+ lda #80
+ ldx stage
+ ldy #mnj-lnj
+ jsr slo0
  ldx #39
  lda #0
 : sta lvl+16,x
@@ -988,19 +1677,132 @@ slo2: lda #<lnj
  iny
  bne :-
 : rts
+; REU-Adresse des Auftrags lnj+Y um X mal A erhoehen und holen
+slo: ldy #0
+slo0: sta slN
+ cpx #0
+ beq slo2
+slo1: lda lnj+2,y
+ clc
+ adc slN
+ sta lnj+2,y
+ bcc :+
+ lda lnj+3,y
+ adc #0
+ sta lnj+3,y
+: dex
+ bne slo1
+slo2: tya
+ clc
+ adc #<lnj
+ pha
+ lda #>lnj
+ adc #0
+ tay
+ pla
+ jmp langd
+slN: .byte 0
 lnj: .word lnb,0
- .byte $f7
+ .byte $f6
  .word 25
+bnj: .word bnB,0
+ .byte $f6
+ .word 80
+mnj: .word mnB,0
+ .byte $f6
+ .word 80
 lnb: .res 25,0
+bnB: .res 80,0
+mnB: .res 80,0
 ; ============================================================ Bosse der zweiten Karte
 ; t0/t1 = Mitte des Bosses, wie im alten Bossteil
 bneu: lda stage
+ cmp #8
+ bcs bneu2
  cmp #4
  beq bangl
  cmp #5
  beq buhr
  cmp #6
  beq bgraf
+ jmp bspi
+; --- Welten 9-16: Taktplan, alle 16 Bilder ein Angriff
+bneu2: and #7
+ asl
+ asl
+ asl
+ sta t0
+ lda bAg
+ and #15
+ cmp #8
+ beq :+
+ jmp bdraw
+: lda bAg
+ lsr
+ lsr
+ lsr
+ lsr
+ and #7
+ ora t0
+ tay
+ lda bPla,y
+ beq bnA
+ cmp #1
+ bne :+
+ jmp ring
+: cmp #2
+ bne :+
+ jmp fan
+: cmp #3
+ bne :+
+ jmp bas
+: cmp #4
+ beq bnB4
+ ldx #19              ; 5: Blitz oder Brocken faellt vor dir
+bn5: lda oT,x
+ beq bn6
+ dex
+ cpx #9
+ bne bn5
+bnA: jmp bdraw
+bn6: lda #13
+ jsr mkfoe
+ lda oX
+ clc
+ adc #14
+ cmp #60
+ bcs :+
+ lda #60
+: sta oX,x
+ lda #1
+ sta oV,x
+ jmp bdraw
+bnB4: lda bAg            ; 4: drehendes Kreuz
+ lsr
+ lsr
+ lsr
+ lsr
+ and #3
+ sta bnK
+: lda bnK
+ jsr efire
+ lda bnK
+ clc
+ adc #4
+ sta bnK
+ cmp #16
+ bcc :-
+ jmp bdraw
+bnK: .byte 0
+bPla: .byte 2,0,3,2,0,1,0,3
+ .byte 3,3,0,2,3,0,1,0
+ .byte 1,0,2,0,1,0,4,0
+ .byte 5,2,0,5,3,0,5,1
+ .byte 1,3,0,2,4,0,2,3
+ .byte 4,0,4,2,4,0,4,1
+ .byte 4,4,0,1,4,4,3,2
+ .byte 5,2,5,3,4,5,1,2
+bspi:
 ; --- Spiegelbild: steht gegenueber und schiesst, wenn du schiesst. Im letzten Drittel bricht
 ;     der Spiegel: dann kommt es auf deine Hoehe und ist gut zu treffen
  lda bAg

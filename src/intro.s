@@ -327,13 +327,21 @@ wa9: lda #5
  beq :+
  sta svOpt
  jsr sv_store
-: lda #28            ; Leveldaten
+: lda #IT_LEVEL      ; Leveldaten in zwei Teilen, Farben, Sprache
  jsr loadst
  ldx #wdl-wdm
  jsr wdma
+ lda #IT_LEVEL+1
+ jsr loadst
+ ldx #wdl2-wdm
+ jsr wdma
+ lda #IT_FARBEN
+ jsr loadst
+ ldx #wdf-wdm
+ jsr wdma
  lda wsel
  clc
- adc #23
+ adc #IT_LANG
  jsr loadst
  ldx #0
  jsr wdma
@@ -363,12 +371,18 @@ wdma: ldy #0
  lda #$90
  sta $df01
  rts
-wdm: .word $a000,$4000
- .byte $f7
+wdm: .word $8800,$4000
+ .byte $f6
  .word LANGLEN
 wdl: .word $8800,0
  .byte $f7
- .word 41*256
+ .word $2c00
+wdl2: .word $8800,$2c00
+ .byte $f7
+ .word LVLEN-$2c00
+wdf: .word $8800,0
+ .byte $f6
+ .word 17*256
 .assert * < $8800, error, "Intro ueberschreibt den Entpackplatz"
 wsel: .byte 0
 wy: .byte 0
@@ -376,6 +390,7 @@ wcy: .byte 7,7,1,1,1,7,7,10
 wT1: .byte "SPRACHE  LANGUAGE  LANGUE",$ff
 wT2: .byte "IDIOMA  LINGUA",$ff
 wT3: .byte "JOYSTICK 2   /   W S + J ",$ff
+.include "items.inc"
 .include "lang.inc"
  LANGTAB
 laL: .byte <lz0,<lz1,<lz2,<lz3,<lz4

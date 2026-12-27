@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0.0 - 2026-12-27
+### Neu
+- Scrollende Weltkarte: Der Falter fliegt durch die Landschaft der Welt, jede Laterne ist ein Level
+- 16 Welten, 87 Level und der Endkampf. Neu: Sternenwiese, Nordlicht, Pilzgrotte, Vulkanherz, Tiefsee, Nachtschicht, Kristallhöhle, Wolkenschloss
+- Engpässe: Felstore, wandernde Tore und lange Tunnel, ab Welt 2 auch in den bisherigen Leveln
+- Gegner fliegen auch von oben und unten ein, nie im linken Drittel
+- Acht neue Bosskämpfe, dazu Kristallgolem und Gewitterwolke als Minibosse
+- Kürzerer Code: immer 9 Zeichen, mit Rekord. Codes und Spielstände aus 1.x gelten weiter
+
+### Geändert
+- Neuer Packer: Die Daten brauchen rund ein Drittel weniger Platz
+- Der Endkampf liegt am Ende von Welt 16
+
+### Behoben
+- Bei sehr vollem Bildschirm fehlten für ein Bild Himmel und Figuren
+
+
 ## 1.5.1 - 2026-12-27
 ### Behoben
 - Kartenfiguren schwebten über den Levelpunkten. Ihre Bahnen halten jetzt auf beiden Karten Abstand, der Build prüft das

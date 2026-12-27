@@ -1,6 +1,6 @@
 import subprocess,sys,os,re
 sys.path.insert(0,'.')
-from pack import pack
+from pack import pack,pack2
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
 G='../gfx/';CA=os.environ.get('CC65_BIN','')and os.environ['CC65_BIN'].rstrip('/')+'/'
 rd=lambda p:open(p,'rb').read() if os.path.exists(p) else b''
@@ -41,27 +41,35 @@ T=bytearray(rd(G+'title.bin'));lg=rd(G+'logo.bin')
 for i,v in enumerate(lg):
     if v: T[0x3600+i]=v
 ov=lambda p:rd(p) or bytes(16)
-ST=[rd(G+f'stage{n}.bin') for n in(1,2,3,4,5,6,1,2)];LV=rd('../world/levels.bin')
-# Reihenfolge = Tabellenindex; ab dem dritten Eintrag = Nummer fuer loadst (Liste dort). Gleiche Daten werden nur einmal abgelegt.
-items=[(rd('aud.bin'),0xE000,0),(rd(G+'sprites.bin'),0x4400,0)]+[(d,0x8000,1) for d in ST]+[(bytes(T),0x8000,0)]
-items+=[(ov('../world/ov_map.bin'),0x8000,1),(ov('../boss/ov_boss.bin'),0x8000,1),(ov('ov_intro.bin'),0x8000,1),(ov('ov_ext.bin'),0xA000,1)]
-items+=[(rd(G+f'set{n}.bin'),a,1) for n,a in zip((0,1,2,3,4,5,0,1),(0x5700,0x5700,0x4E00,0x4E00,0x5700,0x5700,0x5700,0x4E00))]
-items+=[(rd(G+f'boss{n}.bin'),0x4E00,1) for n in(4,5)]+[(d,0xA000,1) for d in LB]+[(LV,0x8800,1),(rd('aud2.bin'),0xE000,1)]
-for f in('map.bin','map2.bin'): d=rd(G+f);items+=[(d[:8000],0x6000,1),(d[8000:],0xB440,1)]
+N={};items=[]                                     # Liste der gepackten Teile; items.inc macht daraus die Nummern IT_...
+def it(name,d,a,w=1): N.setdefault(name,len(items));items.append((d,a,w))
+for n in(1,2,3,4,5,6,1,2,1,2,3,4,5,6,7,8): it('WELT',rd(G+f'stage{n}.bin'),0x8000)     # 0-15: Landschaft je Welt; gleiche Daten werden nur einmal abgelegt
+it('TITEL',bytes(T),0x8000,0);it('AUD',rd('aud.bin'),0xE000,0);it('SPR',rd(G+'sprites.bin'),0x4400,0);it('AUD2',rd('aud2.bin'),0xE000)
+it('MAP',ov('../world/ov_map.bin'),0x8000);it('KARTE',ov('../world/ov_karte.bin'),0xA000);it('BOSSOV',ov('../boss/ov_boss.bin'),0x8000);it('INTRO',ov('ov_intro.bin'),0x8000);it('EXT',ov('ov_ext.bin'),0xA000)
+for n,a in zip((0,1,2,3,4,5,0,1,0,1,2,3,4,5,6,7),(0x5700,0x5700,0x4E00,0x4E00,0x5700,0x5700,0x5700,0x4E00,0x5700,0x5700,0x4E00,0x4E00,0x5700,0x5700,0x5700,0x5700)): it('SET',rd(G+f'set{n}.bin'),a)
+for n in(4,5,6,7): it('BOSS',rd(G+f'boss{n}.bin'),0x4E00)
+LV=rd('../world/levels.bin')
+for d in LB: it('LANG',d,0x8800)
+for k in range(0,len(LV),0x2C00): it('LEVEL',LV[k:k+0x2C00],0x8800)
+it('FARBEN',rd(G+'farben.bin'),0x8800)
+open('items.inc','w').write(''.join(f'IT_{k}={v}\n' for k,v in N.items())+f'LVLEN={len(LV)}\n')
 import hashlib,pickle
-C=pickle.load(open('cache.pkl','rb')) if os.path.exists('cache.pkl') else {}
+C=pickle.load(open('cache2.pkl','rb')) if os.path.exists('cache2.pkl') else {}
 blob=[b'',b''];tab=[];gone={}
 for i,(d,a,w) in enumerate(items):
     h=hashlib.md5(d).hexdigest()
-    if h not in C: C[h]=pack(d)
+    if h not in C: C[h]=pack2(d)
     p=C[h]
     if (h,w) in gone: tab.append(gone[h,w]+(a,));continue
-    gone[h,w]=(0x4000+len(blob[0]),0xF0) if w==0 else (len(blob[1])&0xffff,0xF3+(len(blob[1])>>16));tab.append(gone[h,w]+(a,))
+    gone[h,w]=(0x4700+len(blob[0]),0xF0) if w==0 else (len(blob[1])&0xffff,0xF3+(len(blob[1])>>16));tab.append(gone[h,w]+(a,))
     print(i,len(d),'->',len(p));blob[w]+=p
 pickle.dump(C,open('cache.pkl','wb'))
 print('Hauptteil',len(blob[0]),'von',0x9000,'Datenpaket',len(blob[1]));assert len(blob[0])<=0x8000 and len(blob[1])<=0x20000
 open('t.dat' if os.environ.get('NOLD') else '../dist/nfdata.bin','wb').write(blob[1])
-open('ptab.inc','w').write('ptab:\n'+''.join(f' .word ${s:04X},${a:04X}\n .byte ${b:02X},0\n' for s,b,a in tab))
+assert len(tab)<=96;TB=b''.join(bytes([s&255,s>>8,b,a&255,a>>8,0,0,0]) for s,b,a in tab)
+open('unp.cfg','w').write('MEMORY { A: start=$0400,size=$400,file=%O; }\nSEGMENTS { CODE: load=A,type=rw; }\n')
+asm('unp.s','unp.o');rc,o=run(f'{CA}ld65 -C unp.cfg unp.o -o unp.bin');assert not rc,o
+blob[0]=TB.ljust(0x300,b'\0')+rd('unp.bin').ljust(0x400,b'\0')+blob[0]
 sys.path.insert(0,'../loader');import ldtool,mkdisk
 D1=blob[1];chunks=[(D1[i:i+0x8000],0xF30000+i) for i in range(0,len(D1),0x8000)]
 NL=os.environ.get('NOLD')
@@ -82,7 +90,7 @@ assert len(p)-2+0x801<=0xD000
 ML=labels('main.lbl');open('mainlab.inc','w').write(open('../gfx/gfx.inc').read()+''.join(f'{k}=${v:04X}\n' for k,v in ML.items() if re.match(r'^[A-Za-z_]\w*$',k) and not k.startswith(('P_','N_','H_')))+open('aulab.inc').read())
 open('intro.cfg','w').write('MEMORY { A: start=$8000,size=$4000,file="ov_intro.bin"; }\nSEGMENTS { CODE: load=A,type=rw; }\n')
 open('ext.cfg','w').write('MEMORY { A: start=$A000,size=$1600,file="ov_ext.bin"; }\nSEGMENTS { CODE: load=A,type=rw; }\n')
-old=rd('ov_ext.bin')+rd('ov_intro.bin')+rd('../world/ov_map.bin')+rd('../boss/ov_boss.bin')
+old=rd('ov_ext.bin')+rd('ov_intro.bin')+rd('../world/ov_map.bin')+rd('../world/ov_karte.bin')+rd('../boss/ov_boss.bin')
 for d in('world','boss'):
     rc,o=run(f'cd ../{d} && python3 build.py '+('real' if d=='boss' else ''))
     if rc:
@@ -91,7 +99,7 @@ for d in('world','boss'):
 asm('intro.s','intro.o');rc,o=run(f'{CA}ld65 -C intro.cfg intro.o -o ov_intro.bin');assert not rc,o
 asm('ext.s','ext.o');rc,o=run(f'{CA}ld65 -C ext.cfg ext.o -o ov_ext.bin');assert not rc,o
 print('Zusatzmodul',len(rd('ov_ext.bin')),'von',0x1600)
-if rd('ov_ext.bin')+rd('ov_intro.bin')+rd('../world/ov_map.bin')+rd('../boss/ov_boss.bin')!=old and len(sys.argv)<2: os.execvp('python3',['python3','build.py','x'])
+if rd('ov_ext.bin')+rd('ov_intro.bin')+rd('../world/ov_map.bin')+rd('../world/ov_karte.bin')+rd('../boss/ov_boss.bin')!=old and len(sys.argv)<2: os.execvp('python3',['python3','build.py','x'])
 OUT='t.prg' if NL else '../dist/Nachtfalter_Ultimate.prg';open(OUT,'wb').write(p);print('PRG',len(p))
 if not NL:
     # Startprogramm fuer die Diskette: Lader + gepacktes Ladebild; das Hauptprogramm kommt als NFDATA3/4 mit dem Schnelllader (REU $F5)

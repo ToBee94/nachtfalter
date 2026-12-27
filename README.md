@@ -5,7 +5,10 @@ Ein kleiner Nachtfalter sucht die Scherben des zerbrochenen Mondes.
 
 ## Was drinsteckt
 
-- 40 Level in acht Welten, die immer länger werden, zwei Oberweltkarten, acht Bosse und ein großes Finale
+- 87 Level in 16 Welten mit je vier bis acht Leveln, 16 Bosse und ein großes Finale
+- Scrollende Weltkarte: Der Falter fliegt durch die echte Landschaft jeder Welt, von Laterne zu Laterne
+- Engpässe: Felstore, wandernde Tore und lange Tunnel, die von Welt zu Welt enger werden
+- Gegner kommen von rechts, oben und unten, aber nie im linken Drittel
 - 14 Gegner- und Hindernistypen, dazu Minibosse in jeder Welt
 - **Zeit zurückdrehen**: Der Spielzustand liegt Bild für Bild im REU
 - **Zeit-Echo**: Das frühere Ich kämpft neben dir mit
@@ -34,19 +37,19 @@ Dann erscheint das Ladebild: Der Falter fliegt durchs Bild und bringt das Licht 
 
 ## Welten
 
-| Karte 1 | Karte 2 (durch das Mondtor, nach Level 20) |
-|---|---|
-| Dämmerwald | Versunkene Stadt |
-| Frostgipfel | Uhrwerkstadt |
-| Giftsumpf | Blutmond |
-| Letzte Glut | Spiegelreich, danach der Endkampf |
+| | | | |
+|---|---|---|---|
+| 1 Dämmerwald | 5 Versunkene Stadt | 9 Sternenwiese | 13 Tiefsee |
+| 2 Frostgipfel | 6 Uhrwerkstadt | 10 Nordlicht | 14 Nachtschicht |
+| 3 Giftsumpf | 7 Blutmond | 11 Pilzgrotte | 15 Kristallhöhle |
+| 4 Letzte Glut | 8 Spiegelreich | 12 Vulkanherz | 16 Wolkenschloss, danach der Endkampf |
 
-Auf dem Mond von Karte 1 öffnet Feuer das Tor. Zurück geht es vom ersten Level der zweiten Karte nach links.
+Auf der Karte: links und rechts zur nächsten Laterne, über die letzte Laterne hinaus in die nächste Welt. Feuer startet das Level.
 
 ## Spielstand
 
-Speichern und Laden auf Diskette oder als Code im Kartenmenü. Der Code hat 8 bis 24 Zeichen, je nach Fortschritt, und enthält Level, Sterne und Rekord.
-Codes und Diskettenstände aus Version 1.4 und älter werden weiter angenommen.
+Speichern und Laden auf Diskette oder als Code im Kartenmenü. Der Code hat 9 Zeichen und enthält Level und Rekord. Die Sterne stehen nur im Spielstand auf Diskette.
+Codes und Diskettenstände aus älteren Versionen werden weiter angenommen.
 
 ## Steuerung
 
@@ -101,7 +104,7 @@ Sie sind urheberrechtlich geschützt und deshalb nicht enthalten. Die Tests prü
 |---|---|
 | `src/` | Engine (`main.s`), Spiellogik (`play.in`), Intro, Packer, Build |
 | `src/ext.in` | Zusatzmodul: Wellen, Gegner, Minibosse, Bosse |
-| `world/` | Oberweltkarte, Level, Spielstand |
+| `world/` | Weltkarte (`karte.s`), Menü (`world.s`), Level, Spielstand |
 | `boss/` | Endkampf |
 | `audio/` | Musik und Effekte, Quellen in `audio/work/` |
 | `gfx/` | Grafik samt Generatoren |
@@ -115,7 +118,8 @@ Sie sind urheberrechtlich geschützt und deshalb nicht enthalten. Die Tests prü
 
 - Nur für PAL (50 Hz)
 - Im Endkampf sinkt die Bildrate in dichten Phasen kurz
-- Der Endkampf war bis 1.4 Level 21. Wer ihn schon geschafft hatte, spielt ihn am Ende der zweiten Karte neu
+- Der Endkampf liegt seit 2.0 am Ende von Welt 16. Wer ihn schon geschafft hatte, spielt ihn dort neu
+- In sehr vollen Momenten sinkt die Bildrate kurz
 - Schnelllader und Speichern auf Diskette sind bisher nicht auf echter Hardware bestätigt
 
 ⚠️ Das Spiel blitzt und flackert. Vorsicht bei Fotosensibilität.

@@ -2,6 +2,8 @@
 .include "gfx.inc"
 .include "aulab.inc"
 .include "levels.inc"
+.include "items.inc"
+.include "lang.inc"
 LVBANK=$F3
 LDBOOT=$C000
 nodata=$C003
@@ -21,6 +23,8 @@ xobj=$A00C
 xspor=$A00F
 xthrd=$A012
 xlang=$A015
+xtor=$A018            ; Felstore bzw. Lichterweg zeichnen, bevor der Strahl kommt
+xtof=$A01B            ; Felstore unten: Lichtstufe 8 eintragen
 NP=144
 NDSP=20
 .segment "HDR"
@@ -143,12 +147,22 @@ pwN: .res 1
 pwK: .res 1
 bM: .res 1            ; Miniboss: 0 noch nicht, 1 da, 2 besiegt
 fCl: .res 1           ; Uhr fuer Gegnerschuesse
+tX: .res 4            ; Felstore: linke Kante + 20 (0 = frei)
+tXl: .res 4
+tY: .res 4            ; Mitte der Luecke (Bildzeile)
+tG: .res 4            ; halbe Luecke, Bit 7 = wandert
+tW: .res 4            ; Breite (Tor 16, Tunnelstueck 60)
+tK: .res 4            ; 1 = schliesst links an ein Tunnelstueck an
+tL: .res 1            ; zuletzt gesetztes Tor
+oE: .res 10           ; Einflug von oben/unten: Bilder, Bit 7 = von unten
 pwE:
 bK: .res 1            ; Bossfarbe
 .segment "BSS"
 L21: .res 256
 L16: .res 256
-lit: .res 1000       ; Lichtstaerke je Zelle
+lit: .res 1000
+.assert lit=$C900, error, "unp.s benutzt lit"
+;      ; Lichtstaerke je Zelle
 evS: .res 24
 evL: .res 24
 evO: .res 24
@@ -249,9 +263,9 @@ start: sei
  inx
  cpx #$fa
  bne :-
- ldx #0
+ ldx #IT_AUD
  jsr unpk          ; Klang nach $E000
- ldx #6
+ ldx #IT_SPR
  jsr unpk          ; Sprites
  lda #<irq
  sta $fffe
@@ -309,91 +323,19 @@ nmi: rti
 .repeat 64,i
 .charmap 32+i,i
 .endrepeat
-; ---- Entpacken aus REU: X = Tabellenindex (Quelle lo,hi, Ziel lo,hi -> 6er Schritte)
-unpk: lda ptab,x
- sta uSrc
- lda ptab+1,x
- sta uSrc+1
- lda ptab+2,x
- sta sp1
- lda ptab+3,x
- sta sp1+1
- lda ptab+4,x
- sta uBnk
- lda #255
- sta uPos
-up1: jsr ugb
- beq up9
- bmi up4
- tax
-up2: jsr ugb
- ldy #0
- sta (sp1),y
- inc sp1
- bne :+
- inc sp1+1
-: dex
- bne up2
- beq up1
-up4: and #$7f
- clc
- adc #3
- tax
- jsr ugb
- sta t0
- jsr ugb
- sta t1
- lda sp1
- sec
- sbc t0
- sta sp2
- lda sp1+1
- sbc t1
- sta sp2+1
- ldy #0
-up5: lda (sp2),y
- sta (sp1),y
- inc sp2
- bne :+
- inc sp2+1
-: inc sp1
- bne :+
- inc sp1+1
-: dex
- bne up5
- beq up1
-up9: rts
-ugb: inc uPos      ; naechstes Byte
- bne ugc
- lda #<ubuf
- sta $df02
- lda #>ubuf
- sta $df03
- lda uSrc
- sta $df04
- lda uSrc+1
- sta $df05
- lda uBnk
- sta $df06
- lda #0
- sta $df07
- sta $df09
- sta $df0a
- lda #1
- sta $df08
+; ---- Entpacken aus dem REU: X = Nummer in der Liste (build.py). Der Entpacker (unp.s) wird dazu nach $0400 geholt
+unpk: ldy #8
+: lda upj,y
+ sta $df02,y
+ dey
+ bpl :-
  lda #$91
  sta $df01
- inc uSrc+1
- bne ugc
- inc uBnk
-ugc: ldy uPos
- lda ubuf,y
- rts
-uSrc: .word 0
-uPos: .byte 0
-uBnk: .byte 0
-ubuf=$0200
-.include "ptab.inc"
+ jmp $0400
+upj: .word $0400,$4300
+ .byte $f0
+ .word $0400
+ .byte 0,0
 ; ------------------------------------------------------------ Rasterkern: jede Zeile ein IRQ
 irq: sta ia
  stx ix
@@ -478,7 +420,20 @@ bPtr: .byte 0
 bLpt: .byte 0
 bLyy: .byte 0
 ; ------------------------------------------------------------ Ein Bild
-frame:
+frame: lda vb             ; zu spaet dran? Das Sichern ins REU haelt den Prozessor an und wuerde den Rasterkern
+ beq idle            ; aus dem Tritt bringen (ein Bild ohne Himmel und Figuren). Dann lieber sauber ein Bild warten
+ lda $d011
+ bpl :+
+ lda $d012           ; Zeile 256 und weiter
+ cmp #24
+ bcc idle
+ bcs frl
+: lda $d012
+ cmp #250
+ bcs idle
+frl: jsr au_tick         ; die Musik laeuft weiter
+ lda #0
+ sta vb
 idle: lda vb
  beq idle
  lda #0
@@ -1126,12 +1081,22 @@ rf1: sta sc2,x
  cmp #2
  beq rnt           ; Szenen ohne Landschaft
  jsr bands
-rnt: jsr hud
- jsr msgdraw
+rnt: jsr swobj
  jsr parts
+ lda ttl
+ cmp #1
+ beq :+
+ jsr xtor
+: jsr hud
+ jsr msgdraw
  jsr ambient
- jsr swobj
+ lda ttl
+ cmp #1
+ beq rntt
  jsr lights
+ jsr xtof            ; Fels bekommt Lichtstufe 8
+ jmp colors
+rntt: jsr lights
  jmp colors
 ; Himmel zuruecksetzen: 2240 Bytes
 sky: ldx #0
@@ -1435,8 +1400,8 @@ ms2: and #$7f
  bne :-
  rts
 ;     Nacht1 Gluehstaub, 2 Schnee, 3 Regen, 4 Funken aufwaerts
-aVy: .byte $00,1,4,$81,$82,1,$81,2
-aVx: .byte $81,$82,$82,$81,$81,$81,$82,$81
+aVy: .byte $00,1,4,$81,$82,1,$81,2, 1,2,$81,$82,$81,1,$81,1
+aVx: .byte $81,$82,$82,$81,$81,$81,$82,$81, $81,$81,$81,$82,$81,$82,$81,$82
 amS: .repeat 128,i
  .byte (i*i*37+i*91+13) .mod 184
  .endrep
@@ -1698,7 +1663,7 @@ li5: dex
  inx
  bne :-
 li9: rts
-decay: .byte 0,0,1,2,3,3,4,5
+decay: .byte 0,0,1,2,3,3,4,5,2
 ; Lampe bei px,py (Pixel), Groesse lsz Zellen
 lamp: lda px
  lsr
@@ -1841,10 +1806,10 @@ co1:
  beq *+5
  jmp co1
 co9: rts
-lF1: .res 8
-lF2: .res 8
-lG1: .res 8
-lG2: .res 8
+lF1: .res 9            ; Stufe 8 = Felstor
+lF2: .res 9
+lG1: .res 9
+lG2: .res 9
 cMb: .byte 0
 cGb: .byte 0
 stgrad: .word 0
@@ -1866,16 +1831,12 @@ pvt: .byte 0,1,4,3,6,5,6,13,12,11,14,11,14,3,14,15
  .byte 0,1,8,15,14,13,4,7,10,8,15,12,15,1,15,15
  .byte 0,7,8,13,2,13,9,7,10,9,7,9,8,7,4,10
 ; Farbsatz A laden (0-3 Naechte, 4 Titel)
-colset: tax
- lda grl,x
- sta stgrad
- lda grh,x
- sta stgrad+1
- sta sp0+1
- lda stgrad
- sta sp0
+colset: sta csj+3        ; Farben der Welt A aus dem REU nach $0200 (gfx/gfx.py: farben.bin)
+ lda #<csj
+ ldy #>csj
+ jsr langd
  ldy #111
-: lda (sp0),y
+: lda $0200,y
  jsr pv
  sta grb,y
  dey
@@ -1884,11 +1845,7 @@ colset: tax
  sta stgrad
  lda #>grb
  sta stgrad+1
- txa
- asl
- asl
- asl
- tay
+ ldy #0
  ldx #0
 : lda st_fbody,y
  jsr pv
@@ -1919,16 +1876,7 @@ colset: tax
  inx
  cpx #8
  bne :-
- tya
- lsr
- lsr
- lsr
- sec
- sbc #1
- sta t0
- asl
- adc t0
- tax              ; *3
+ ldx #0
  lda st_mtn,x
  jsr pv
  sta cMb
@@ -1952,6 +1900,14 @@ colset: tax
  sta t3
  lda st_sky+2,x
  sta t4
+ lda t3               ; fuer die Felstore merken
+ sta cSk
+ lda t4
+ sta cSk+1
+ lda t1
+ sta cSk+2
+ lda t2
+ sta cSk+3
  lda #0
  sta cGb
  ldx #0
@@ -1977,12 +1933,18 @@ colset: tax
  cpx #255
  bne :-
  rts
-grl: .repeat 9,i
- .byte <(st_grad+i*112)
- .endrep
-grh: .repeat 9,i
- .byte >(st_grad+i*112)
- .endrep
+csj: .word $0200,0
+ .byte $f6
+ .word 256
+cSk: .byte 0,0,0,0
+st_sky=$0200+112
+st_mtn=st_sky+3
+st_fbody=st_mtn+3
+st_fedge=st_fbody+8
+st_fglow=st_fedge+8
+st_gbody=st_fglow+8
+st_gbg=st_gbody+8
+st_gglow=st_gbg+8
 ; ------------------------------------------------------------ Schirm leeren
 cls: lda #<BMP
  sta sp0
@@ -2210,5 +2172,5 @@ random: lda rnd
  rts
 .include "play.s"
 .segment "RODATA"
-.include "colours.inc"
+.include "logofarb.inc"
 .include "sintab.inc"

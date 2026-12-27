@@ -1,13 +1,14 @@
 0
 60 fire
 65
-90 fire
-95
-200 fire
-205
-480 fire
-485
+150 fire
+155
+300 fire
+305
+420 fire
+425
 600 fire
+605
 700 up+fire
 730 down+fire
 760 fire

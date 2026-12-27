@@ -161,14 +161,6 @@ mtext: sta sp2
 ; ---- Hauptmenue
 menu: lda #9
  jsr sfx
- jsr gnode
- sta svNode
- lda mx
- sta hmx
- lda my
- sta hmy
- lda mxf
- sta hmf
  lda #0
  sta msel
  sta mtyp
@@ -248,21 +240,7 @@ mn0a: jsr mcode
  jmp mn1
 mnx: lda #0
  sta bx
- jsr drawall
- lda hmf
- sta mxf
- lda hmy
- sta my
- lda hmx
- sta mx
- lda node             ; nach dem Laden kann der Knoten verschlossen sein
- cmp acc
- bcc :+
- beq :+
- lda acc
- sta node
- jsr setpos
-: jmp info
+ rts
 selC: .byte 1,1,7,7,10,7,7,1
 edge: lda joyO
  eor #$ff
@@ -289,8 +267,8 @@ gly: ldx #my-mx
 ; Zeilen 15 und 17: der aktuelle Code in breiter Schrift
 mcode: MT 15,e0
  MT 17,e0
- jsr cd_enc
- lda cdL
+ jsr c3_enc
+ lda #9
  sta cn
  lda #15
  sta wrow
@@ -424,17 +402,17 @@ mdisk: lda msel
  lda #4
  sta dkerr
  bne mdE
-md4: lda svT+48       ; Sprache bleibt, besseren Rekord behalten
+md4: lda svT+SVN-4       ; Sprache bleibt, besseren Rekord behalten
  sta svOpt
- lda svT+45
+ lda svT+SVN-7
  cmp svHi
- lda svT+46
+ lda svT+SVN-6
  sbc svHi+1
- lda svT+47
+ lda svT+SVN-5
  sbc svHi+2
  bcc :+
  ldx #2
-md5: lda svT+45,x
+md5: lda svT+SVN-7,x
  sta svHi,x
  dex
  bpl md5
@@ -488,59 +466,73 @@ neustart: ldx #50        ; Meldung kurz zeigen, dann die Karte mit dem neuen Sta
  jsr dunkel
  ldx msp
  txs
- lda #0
- sta mMode
- jmp mapneu
+ rts
 ; Stand bis 1.4 (NFU1: 21 Level, 32 Byte) in svb umwandeln
-altneu: lda svb+3
- cmp #17             ; '1' als ASCII-32
+altneu: ldx #29
+ ldy #25             ; Rekord ab hier, Level davor
+ lda svb+3
+ and #31
+ cmp #17             ; NFU1
  beq :+
- cmp #'1'+32
+ ldx #49
+ ldy #45
+ cmp #18             ; NFU2
  bne anx
-: ldx #29
+: sty anH
  jsr sv_sumx
- cmp svb+30
+ ldx anH
+ cmp svb+5,x
  bne anx
- cpy svb+31
+ tya
+ cmp svb+6,x
  bne anx
- ldx #SVN-3
+ ldy #0              ; Rekord
+: lda dkbuf,x
+ sta anR,y
+ inx
+ iny
+ cpy #3
+ bne :-
+ lda dkbuf+1,x       ; Knoten (dahinter lag die Sprache)
+ sta anR+3
+ ldx anH             ; alles ab dem alten Endkampf leeren: 20 bzw. 40 Level bleiben
+ dex
  lda #0
 : sta svb,x
- dex
- cpx #23
+ inx
+ cpx #SVN-2
  bne :-
- ldx #2              ; Rekord stand bei 25-27
-: lda dkbuf+25,x
+ ldx #2
+: lda anR,x
  sta svHi,x
  dex
  bpl :-
- lda dkbuf+29
- cmp #20
+ ldx anH
+ dex
+ dex
+ dex
+ dex
+ dex
+ stx anH             ; 20 oder 40
+ lda anR+3
+ cmp anH
  bcc :+
- lda #19
+ lda anH
 : sta svNode
- inc svb+3
+ lda svm+3
+ sta svb+3
  jsr sv_sum
  sta svC
  sty svC+1
 anx: rts
+anH: .byte 0
+anR: .byte 0,0,0,0
 mback: ldx #SVN-1
 : lda svT,x
  sta svb,x
  dex
  bpl :-
  rts
-mpos: ldy node          ; Falter sitzt nach dem Menue am (neuen) Knoten
- lda #0
- sta hmf
- lda mapy,y
- sta hmy
- lda mapx,y
- sta hmx
- rts
-hmx: .byte 0
-hmy: .byte 0
-hmf: .byte 0
 svT: .res SVN,0
 ; ---- Code eingeben: 4 x 8 Zeichen, darunter LOESCHEN / ZURUECK
 codein: jsr box
@@ -726,6 +718,11 @@ cip: asl
  cmp #4
  bcs :+
 cinx: jmp ci0
+: cmp #9               ; heutige Codes: 9 Zeichen
+ bne :+
+ jsr c3_dec
+ bcs ciok
+ lda cn
 : cmp #12              ; Codes bis Version 1.4 haben immer 12 Zeichen
  bne :+
  jsr cd_dec
@@ -752,7 +749,7 @@ ciok: ldx #0             ; auf den ersten offenen Knoten
 : lda svF,x
  bpl :+
  inx
- cpx #40
+ cpx #LV_FINAL
  bne :-
 : stx svNode
  jsr sv_store
@@ -774,7 +771,6 @@ ci9: ldx #9
  tax
  dex
  bne :-
- lda node
  rts
 cdots: .byte ". . . . . . . . . . . . ",$ff
 msel: .byte 0

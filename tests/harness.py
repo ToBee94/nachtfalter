@@ -16,7 +16,7 @@ def sheet(d,out,cols=4):
     o=Image.new('RGB',(w*cols,h*((len(I)+cols-1)//cols)))
     for i,x in enumerate(I):o.paste(x,(i%cols*w,i//cols*h))
     o.save(out)
-def level(k,to=16000): return [f"210:{L['svF']+j:x}=83" for j in range(40)]+[f"210:{L['svNode']:x}={k:x}"]+[f"{t}:{L['inv']:x}=70" for t in range(600,to,60)]
+def level(k,to=16000): return [f"290:{L['svF']+j:x}=83" for j in range(88)]+[f"290:{L['svNode']:x}={k:x}"]+[f"{t}:{L['inv']:x}=70" for t in range(700,to,60)]
 def mkreu():
     d=open(S+'/../dist/nfdata.bin','rb').read()
     ver=int(re.search(r'LD_VER=\$([0-9A-F]+)',open(S+'/../loader/ldinfo.inc').read())[1],16);img=bytearray(0x1000000-0xF28000)

@@ -1,4 +1,4 @@
-; ============================================================ code2.s - Code fuer beide Karten, 8 bis 24 Zeichen
+; ============================================================ code2.s - heutiger Code (9 Zeichen, ganz unten) und der von 1.5 (8 bis 24 Zeichen)
 ; Bits: 14 Pruefsumme, 6 geschaffte Level n (0-41), 20 Rekord (binaer), je geschafftem Level 2 Bit Sterne; 5 Bit je Zeichen.
 ; Alles hinter der Pruefsumme ist mit einem Strom aus ihr verwuerfelt.
 cdV: .res 3,0          ; Rekord binaer
@@ -76,25 +76,7 @@ cdpay: ldx #5            ; n
  jsr cdbit
  dec k2
  bpl :-
- ldx #2
-: lda cdV,x
- sta cdW,x
- dex
- bpl :-
- lda #20              ; Rekord, hoechstes Bit zuerst
- sta k2
- ldx #4
-: asl cdW
- rol cdW+1
- rol cdW+2
- dex
- bne :-
-: asl cdW
- rol cdW+1
- rol cdW+2
- jsr cdbit
- dec k2
- bne :-
+ jsr cdhi
  lda #0
  sta k2
 : lda k2
@@ -119,22 +101,7 @@ cd_enc: ldx #0           ; n = lueckenlos geschafft
  cpx #41
  bne :-
 : stx cdM
- lda #0
- sta cdV
- sta cdV+1
- sta cdV+2
- ldx #2                 ; BCD -> binaer
-: lda svHi,x
- lsr
- lsr
- lsr
- lsr
- jsr cdm10
- lda svHi,x
- and #15
- jsr cdm10
- dex
- bpl :-
+ jsr cdbin
  ldx #23
  lda #0
 : sta cdS,x
@@ -239,21 +206,7 @@ cdget: jsr cdin
 : lsr
  rts
 ; Kopf lesen (ab 4 Zeichen moeglich): cdM, cdL. C=1 wenn n sinnlos
-cdhead: lda #0
- sta cdP
- sta cdB
- ldx #14
- stx k2
-: jsr cdin
- ror cdC+1
- ror cdC
- dec k2
- bne :-
- lsr cdC+1
- ror cdC
- lsr cdC+1
- ror cdC
- jsr cdseed
+cdhead: jsr cdh14
  lda #6
  sta k2
  lda #0
@@ -279,25 +232,7 @@ cd_dec2: jsr cdhead
 : sta cdD,x
  dex
  bpl :-
- sta cdV
- sta cdV+1
- sta cdV+2
- lda #20                ; binaer -> BCD
- sta k2
-: jsr cdget
- sed
- lda cdV
- adc cdV
- sta cdV
- lda cdV+1
- adc cdV+1
- sta cdV+1
- lda cdV+2
- adc cdV+2
- sta cdV+2
- cld
- dec k2
- bne :-
+ jsr cdh20
  lda #0
  sta k2
 cd21: lda k2
@@ -352,11 +287,13 @@ cd23: ldx #40            ; gegenrechnen: Stand einsetzen, neu kodieren, vergleic
  sty k5
  ldx #40                ; Besseres behalten, bei falschem Code alles zurueck
 cd24: lda cdO,x
+ cpx #40             ; das alte Finale zaehlt nicht
+ bcs cd26
  ldy k5
- beq :+
+ beq cd26
  cmp svF,x
- bcc :++
-: sta svF,x
+ bcc :+
+cd26: sta svF,x
 : dex
  bpl cd24
  lda k5
@@ -382,3 +319,199 @@ cd2no: clc
 cdO: .res 41,0
 cdH: .res 3,0
 cdQ: .res 24,0
+cdbin: lda #0
+ sta cdV
+ sta cdV+1
+ sta cdV+2
+ ldx #2                 ; BCD -> binaer
+: lda svHi,x
+ lsr
+ lsr
+ lsr
+ lsr
+ jsr cdm10
+ lda svHi,x
+ and #15
+ jsr cdm10
+ dex
+ bpl :-
+ rts
+cdhi: ldx #2
+: lda cdV,x
+ sta cdW,x
+ dex
+ bpl :-
+ lda #20              ; Rekord, hoechstes Bit zuerst
+ sta k2
+ ldx #4
+: asl cdW
+ rol cdW+1
+ rol cdW+2
+ dex
+ bne :-
+: asl cdW
+ rol cdW+1
+ rol cdW+2
+ jsr cdbit
+ dec k2
+ bne :-
+ rts
+cdh14: lda #0
+ sta cdP
+ sta cdB
+ ldx #14
+ stx k2
+: jsr cdin
+ ror cdC+1
+ ror cdC
+ dec k2
+ bne :-
+ lsr cdC+1
+ ror cdC
+ lsr cdC+1
+ ror cdC
+ jsr cdseed
+ rts
+cdh20: lda #0
+ sta cdV
+ sta cdV+1
+ sta cdV+2
+ lda #20                ; binaer -> BCD
+ sta k2
+: jsr cdget
+ sed
+ lda cdV
+ adc cdV
+ sta cdV
+ lda cdV+1
+ adc cdV+1
+ sta cdV+1
+ lda cdV+2
+ adc cdV+2
+ sta cdV+2
+ cld
+ dec k2
+ bne :-
+ rts
+; ============================================================ Code ab 2.0: 45 Bit in 9 Zeichen
+; 14 Pruefsumme, 7 Zahl der geschafften Level, 20 Rekord, 4 Nullen. Sterne stehen nur im Spielstand
+c3pay: lda cdM
+ asl
+ sta k3
+ lda #7
+ sta k2
+: asl k3
+ jsr cdbit
+ dec k2
+ bne :-
+ jsr cdhi
+ lda #4
+ sta k2
+: clc
+ jsr cdbit
+ dec k2
+ bne :-
+ rts
+c3crc: lda #0            ; Pruefsumme ueber cdM/cdV
+ sta cdR
+ lda #$a5
+ sta k0
+ lda #$3c
+ sta k1
+ jsr c3pay
+ lda k1
+ and #$3f
+ sta k1
+ rts
+c3_enc: ldx #0
+: lda svF,x
+ bpl :+
+ inx
+ cpx #88
+ bne :-
+: stx cdM
+ jsr cdbin
+ ldx #23
+ lda #0
+: sta cdS,x
+ dex
+ bpl :-
+ sta cdP
+ sta cdB
+ jsr c3crc
+ lda k0
+ sta cdC
+ sta k3
+ lda k1
+ sta cdC+1
+ sta k4
+ lda #14
+ sta k2
+: lsr k4
+ ror k3
+ jsr cdout
+ dec k2
+ bne :-
+ jsr cdseed
+ inc cdR
+ jmp c3pay
+c3_dec: jsr cdh14
+ lda #7
+ sta k2
+ lda #0
+ sta cdM
+: jsr cdget
+ rol cdM
+ dec k2
+ bne :-
+ lda cdM
+ cmp #89
+ bcs c3no
+ jsr cdh20
+ lda #4
+ sta k2
+: jsr cdget
+ bcs c3no
+ dec k2
+ bne :-
+ ldx #2                 ; Rekord kurz einsetzen, um die Pruefsumme nachzurechnen
+: lda svHi,x
+ sta cdH,x
+ lda cdV,x
+ sta svHi,x
+ dex
+ bpl :-
+ jsr cdbin
+ jsr c3crc
+ lda k0
+ cmp cdC
+ bne c3zu
+ lda k1
+ cmp cdC+1
+ bne c3zu
+ ldx #0
+: cpx cdM
+ beq :+
+ lda svF,x
+ bmi *+7
+ lda #$81
+ sta svF,x
+ inx
+ bne :-
+: lda svHi               ; besseren Rekord behalten
+ cmp cdH
+ lda svHi+1
+ sbc cdH+1
+ lda svHi+2
+ sbc cdH+2
+ bcs :+
+ jsr c3zu
+: sec
+ rts
+c3zu: ldx #2
+: lda cdH,x
+ sta svHi,x
+ dex
+ bpl :-
+c3no: clc
+ rts

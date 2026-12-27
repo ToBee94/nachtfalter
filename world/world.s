@@ -1,13 +1,14 @@
-; ============================================================ world.s - Weltkarte NACHTFALTER ULTIMATE (org $8000)
+; ============================================================ world.s - Menue mit Speichern, Laden, Code (org $8000). Die Karte selbst ist karte.s
 .setcpu "6502"
 .include "mainlab.inc"
 .include "../gfx/gfx.inc"
 .include "tables.inc"
+.include "levels.inc"
 SCRN=$4000
 BMP=$6000
 NQ=96
 ZP=$d0
-SVN=52
+SVN=99
 LUT=$0300             ; 1280 Byte Farbtabellen (bis $07FF)
 uL=pXl                ; Funken liegen in den Funkenfeldern der Maschine
 uH=uL+NQ
@@ -116,47 +117,24 @@ dkt: .word 0,$0800     ; Seiten 0-3 des Spiels sichern
 .include "code.s"
 .include "code2.s"
 ; ============================================================ Rahmen
-map_menu: lda #1
- .byte $2c
-map_run: lda #0
- sta mMode
- tsx
+map_menu:
+map_run: tsx
  stx msp
-; svNode zaehlt durch: 0-19 erste Karte, 20-39 zweite, 40 Endkampf. pg = Karte, node = Knoten auf der Karte (20 = Mond)
-mapneu: ldx #0
- lda svNode
- cmp #41
- bcc :+
- lda #0
-: cmp #20
- bcc :+
- sbc #20
- inx
-: sta node
- stx pg
- jsr access
- lda pg             ; zweite Karte nur, wenn die erste geschafft ist
- beq :+
- dec pg
- jsr access
- ldy #1
- lda acc
- cmp #20
- beq :++
- ldy #0
- sty node
-: ldy pg
-: sty pg
  lda #<lgmap
  ldy #>lgmap
  jsr langd
  lda #0
  sta $d015
  sta un
- sta fly
  sta bx
  sta mtyp
- sta tSc
+ sta gdim
+ sta enT
+ sta mxf
+ sta tilt
+ lda #100
+ sta mx
+ sta my
  ldx #0
 : lda #$18
  sta L16,x
@@ -177,18 +155,8 @@ mapneu: ldx #0
 : sta ql,x
  dex
  bpl :-
- jsr mklut
- jsr drawall
  jsr access
- lda node
- cmp acc
- bcc :+
- lda acc
-: sta node
- jsr setpos
- jsr info
- lda #40
- sta gdim
+ jsr drawall
  jsr hdraw
  lda vb
 : cmp vb
@@ -198,140 +166,7 @@ mapneu: ldx #0
  jsr show
  lda #$3b
  sta $d011
- lda mMode
- beq mloop
- ldx #40
-: txa
- pha
- jsr mframe
- pla
- tax
- dex
- bne :-
  jsr menu
-mloop: jsr mframe
- lda fly
- beq ml1
- jsr flystep
- jmp mloop
-ml1: jsr f1key
- bcs mlm
- jsr fired
- bcc ml2
- lda joy
- and #1
- bne mlm
- jmp enter
-mlm: jsr menu
- jmp mloop
-ml2: lda joy
- and #15
- beq mloop
- ldx #255
-: inx
- lsr
- bcc :-
- stx k2
- lda node
- asl
- asl
- adc k2
- tax
- lda nav,x
- cmp #255
- bne mlg
- lda pg             ; ganz am Anfang der zweiten Karte: links zurueck
- beq mloop
- lda node
- bne mloop
- lda k2
- cmp #2
- bne mloop
- lda #5
- jsr sfx
- jsr dunkel
- lda #19
- sta svNode
- jsr sv_store
- jmp mapneu
-mlg: cmp acc
- beq :+
- bcs mlno
-: sta nto
- ldx node
- jsr npos
- lda k2
- sta fx0
- lda k3
- sta fy0
- ldx nto
- jsr npos
- lda k2
- sta fx1
- lda k3
- sta fy1
- lda #1
- sta fly
- lda #0
- sta ft
- lda #9
- jsr sfx
- jmp mloop
-mlno: lda bump       ; Weg noch dunkel
- bne :+
- lda #7
- jsr sfx
- lda #16
- sta bump
-: jmp mloop
-; ---- Level betreten: das Licht waechst, dann wird alles dunkel
-enter: lda #5
- jsr sfx
- lda #70
- jsr burst
-en1: lda enT
- clc
- adc #1
- sta enT
- cmp #18
- bcc :+
- sec
- sbc #17
- asl
- sta gdim
-: jsr mframe
- lda enT
- cmp #38
- bne en1
- lda #0
- sta enT
- jsr dunkel
- jsr gnode
- sta svNode
- jsr sv_store
- lda node
- cmp #20
- bne :+
- lda pg
- bne :+
- lda #20            ; durchs Mondtor auf die zweite Karte
- sta svNode
- jsr sv_store
- lda #0
- sta mMode
- jmp mapneu
-: jmp gnode
-; Knoten -> durchgezaehlte Nummer (Mondtor zaehlt als 19)
-gnode: lda node
- ldx pg
- beq :+
- clc
- adc #20
- rts
-: cmp #20
- bcc :+
- lda #19
-: rts
 ; Bild aus
 dunkel: lda vb
  beq dunkel
@@ -347,13 +182,6 @@ dunkel: lda vb
  sta L21,x
  inx
  bne :-
- rts
-; Fortschritt von Knoten X auf dieser Karte (Y wird benutzt)
-gF: ldy pg
- beq :+
- lda svF+20,x
- rts
-: lda svF,x
  rts
 f1key: lda #$fe
  sta $dc00
@@ -376,127 +204,12 @@ f1key: lda #$fe
  rts
 ; wie weit offen? acc = hoechster erreichbarer Knoten (20 = Mond)
 access: ldx #0
-: jsr gF
+: lda svF,x
  bpl :+
  inx
- cpx #20
+ cpx #88
  bne :-
 : stx acc
- rts
-npos: lda mapx,x
- sta k2
- lda mapy,x
- sta k3
- rts
-setpos: ldx node
- jsr npos
- lda k2
- sta mx
- lda k3
- sta my
- lda #0
- sta mxf
- rts
-; ---- Flug: weich an- und abschwellend, mit Bogen
-flystep: lda fx1        ; lange Strecken dauern laenger
- sec
- sbc fx0
- bcs :+
- eor #$ff
- adc #1
-: cmp #60
- lda #9
- bcc :+
- lda #4
-: clc
- adc ft
- sta ft
- bcc :+
- lda #0
- sta fly
- lda nto
- sta node
- lda #0
- sta tilt
- jsr setpos
- lda #24
- jsr burst
- lda #3
- jsr sfx
- jmp info
-: tax
- lda ease,x
- sta k4
- ldx fx0
- ldy fx1
- jsr lerp
- stx mx
- sta mxf
- ldx fy0
- ldy fy1
- jsr lerp
- stx my
- lda ft
- lsr
- tay
- lda sinT,y
- lsr
- lsr
- lsr
- sta k2
- lda my
- sec
- sbc k2
- sta my
- lda ft               ; Steigflug-Bilder in der ersten Haelfte
- cmp #110
- lda #0
- bcs :+
- lda #4
-: sta tilt
- rts
-; X + (Y-X)*k4/256 -> X, Bruch in A
-lerp: stx k2
- sty k3
- cpy k2
- bcs :+
- lda k2
- sec
- sbc k3
- jsr mul
- lda #0
- sec
- sbc k5
- tay
- lda k2
- sbc k6
- tax
- tya
- rts
-: lda k3
- sec
- sbc k2
- jsr mul
- lda k6
- clc
- adc k2
- tax
- lda k5
- rts
-mul: sta k6          ; A*k4 -> k6 (hoch), k5
- lda #0
- ldy #8
- lsr k6
-: bcc :+
- clc
- adc k4
-: ror
- ror k6
- dey
- bne :--
- ldy k6
- sty k5
- sta k6
  rts
 ; ============================================================ ein Bild
 mframe: jsr hdraw
@@ -507,11 +220,9 @@ mgo: lda #0
  jsr show
  jsr undo
  jsr bars
- jsr nodecol
  jsr light
  jsr conv
  jsr psys
- jsr type
  jsr au_tick
  jsr input
  lda gdim
@@ -539,88 +250,6 @@ bars: lda tick
  sta L21+234
  rts
 barC: .byte 6,6,14,3,3,14,6,6
-; ---- Farben der Knoten: jeder Stern (und das Schaffen) entzuendet ein Viertel
-nodecol: lda bx
- beq :+
- rts
-: ldx #19
-nc1: stx k7
- lda mapcy,x
- tay
- lda r40l,y
- clc
- adc mapcx,x
- sta pp
- lda r40h,y
- adc #>col0
- sta pp+1
- lda pp
- clc
- adc #<col0
- sta pp
- bcc :+
- inc pp+1
-: jsr gF
- bmi nc2
- cpx acc
- beq :+
- lda #12             ; verschlossen
- bne :++
-: lda tick           ; naechstes Ziel pulsiert
- lsr
- lsr
- and #7
- tay
- lda isboss,x
- beq nc0
- tya
- ora #8
- tay
-nc0: lda pulC,y
-: ldy #0
- sta (pp),y
- iny
- sta (pp),y
- ldy #40
- sta (pp),y
- iny
- sta (pp),y
- bne nc9
-nc2: and #3
- sta k2
- txa
- asl
- asl
- asl
- adc tick
- lsr
- lsr
- and #31
- sta k3              ; Glanz laeuft reihum
- ldx #0
-nc3: ldy qofs,x
- lda k2
- cmp qneed,x
- bcc nc4
- lda #7
- cpx k3
- bne :+
- lda #1
- bne :+
-nc4: lda #6
-: sta (pp),y
- inx
- cpx #4
- bne nc3
-nc9: ldx k7
- dex
- bmi *+5
- jmp nc1
- rts
-qofs: .byte 0,1,41,40
-qneed: .byte 0,1,2,3
-pulC: .byte 1,1,7,15,12,15,7,1, 1,7,10,2,2,2,10,7
-isboss: .byte 0,0,0,0,1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1
 ; ============================================================ Licht
 ; Farbtabellen: 5 Stufen, je 256 Byte (beide Halbbytes)
 mklut: ldx #0
@@ -655,12 +284,8 @@ dkT: .byte 0,11,0,6,0,0,0,11,0,0,0,0,0,11,0,11        ; fast schwarz: nur Umriss
  .byte 0,15,9,14,6,11,6,10,9,9,8,11,11,5,6,12         ; Daemmerung
  .byte 0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15
  .byte 0,1,10,1,10,13,14,7,10,8,7,12,15,1,3,1         ; im Lichtkegel
-; ruhendes Licht: Grundlicht, Mond, geschaffte und offene Knoten
+; ruhendes Licht: ueberall gleich
 static: ldx #0
- lda #4
- ldy acc
- cpy #20             ; alles geschafft: die ganze Welt erwacht
- bne :+
  lda #11
 : sta stat,x
  sta stat+256,x
@@ -668,66 +293,6 @@ static: ldx #0
  sta stat+744,x
  inx
  bne :-
- lda #<stat
- sta hbase
- lda #>stat
- sta hbase+1
- lda #0
- sta hd
- lda #>fallM
- sta hf+1
- lda #MOONX
- sta hx
- lda #MOONY
- sta hy
- lda #3
- ldx acc
- cpx #20
- bne :+
- lda #0
-: sta hd
- lda #9
- jsr halo
- lda acc             ; der Vulkan gluet, sobald die vierte Welt offen ist
- cmp #15
- bcc :+
- lda #111
- sta hx
- lda #64
- sta hy
- lda #6
- sta hd
- lda #9
- jsr halo
-: ldx #19
-st1: stx k7
- cpx acc
- beq st2
- bcs st3
-st2: jsr nodxy
- lda #>fallN
- sta hf+1
- lda #0
- sta hd
- ldx k7
- cpx acc
- bne :+
- lda #2
- sta hd
-: lda #8
- jsr halo
-st3: ldx k7
- dex
- bpl st1
- rts
-nodxy: lda mapx,x
- sec
- sbc #6
- sta hx
- lda mapy,x
- sec
- sbc #40
- sta hy
  rts
 light: ldx #209
 : .repeat 4,i
@@ -762,79 +327,6 @@ light: ldx #209
  sta hd
  lda #10
  jsr halo
- ldx #4              ; Bosshoehlen glimmen im Herzschlag
-lt1: stx k7
- cpx acc
- beq :+
- bcs lt2
-: jsr gF
- bmi lt2
- jsr nodxy
- lda tick
- asl
- and #127
- tay
- lda beat,y
- sta hd
- lda #>fallN
- sta hf+1
- lda #8
- jsr halo
-lt2: lda k7
- clc
- adc #5
- tax
- cpx #20
- bcc lt1
- lda acc             ; der offene Mond
- cmp #20
- bne lt4
- lda #MOONX
- sta hx
- lda #MOONY
- sta hy
- lda #>fallM
- sta hf+1
- ldy tick
- lda sinT,y
- cmp #$80
- ror
- cmp #$80
- ror
- cmp #$80
- ror
- cmp #$80
- ror
- clc
- adc #8
- sta hd
- lda #9
- jsr halo
-lt4: ldx #7             ; funkelnde Sterne
-lt5: lda twA,x
- bne :+
- jsr rnd8
- cmp #240
- bcs lt6
- sta twC,x
- lda #31
- sta twA,x
-: lsr
- ldy twC,x
- clc
- adc lit+80,y
- cmp #27
- bcc :+
- lda #27
-: pha
- lda lit+80,y
- cmp #31
- pla
- bcs :+
- sta lit+80,y
-: dec twA,x
-lt6: dex
- bpl lt5
  rts
 hbase: .word 0
 ; Lichthof: Mitte hx (0-159), hy (0-199), Abfalltabelle hf, abzueglich hd, Reichweite A Spalten
@@ -1065,115 +557,10 @@ hdraw: lda tick
  sta sX
  lda #7
  sta sC
- lda bx              ; Menue: nur der Falter
- beq :+
+ ; nur der Falter
  lda #1
  sta sE
  rts
-: lda #$7f
- sta sE
- ldx #5              ; Bewohner der Welt
-hd1: lda tick
- ldy wSh,x
- beq :++
-: lsr
- dey
- bne :-
-: and #3
- cmp wNf,x
- bcc :+
- lda #1
-: clc
- adc wPt,x
- sta sP+1,x
- lda wph,x
- clc
- adc wSp,x
- sta wph,x
- tay
- lda sinT,y
- ldy wAx,x           ; Ausschlag: 127 >> wAx
- jsr asry
- clc
- adc wX,x
- asl
- sta sX+1,x
- lda #0
- rol
- sta sXh+1,x
- lda wph,x
- asl
- adc #40
- tay
- lda sinT,y
- ldy wAy,x
- jsr asry
- clc
- adc wY,x
- sta sY+1,x
- lsr                 ; Zelle -> Licht
- lsr
- lsr
- sec
- sbc #5
- tay
- lda r40l,y
- clc
- adc #<lit
- sta pp
- lda r40h,y
- adc #>lit
- sta pp+1
- lda sXh+1,x
- lsr
- lda sX+1,x
- ror
- sec
- sbc #6
- lsr
- lsr
- tay
- lda (pp),y
- ldy wCo,x           ; nur im Licht zu sehen
- cmp #12
- bcs :+
- ldy #11
- cmp #8
- bcs :+
- lda sE
- and wBit,x
- sta sE
-: tya
- sta sC+1,x
- dex
- bmi *+5
- jmp hd1
- lda acc             ; Mondtor
- cmp #20
- bne :++
- lda tick
- lsr
- lsr
- lsr
- and #3
- cmp #3
- bne :+
- lda #1
-: clc
- adc #P_ORB
- sta sP+7
- lda #MOONX*2+12
- sta sX+7
- lda #0
- sta sXh+7
- lda #MOONY+40
- sta sY+7
- lda #7
- sta sC+7
- lda sE
- ora #$80
- sta sE
-: rts
 show: ldx #7
  ldy #14
 : lda sX,x
@@ -1194,23 +581,6 @@ show: ldx #7
  sta $d010
  lda sE
  sta $d015
- rts
-;          Kaefer Fleder Irrl  Auge  Glut  Kaefer2
-wPt: .byte P_GLOW,P_BAT,P_WISP,P_EYEB,P_WISP,P_GLOW
-wNf: .byte 2,4,3,2,3,2
-wSh: .byte 2,2,3,3,3,2
-wBit: .byte $fd,$fb,$f7,$ef,$df,$bf
-wCo: .byte 13,4,3,14,8,13
-wSp: .byte 1,2,1,1,1,1
-; Mitte und Ausschlag der Bahnen: halten auf beiden Karten Abstand zu allen Levelpunkten (build.py prueft das)
-wX: .byte 54,54,74,122,122,93
-wY: .byte 176,118,174,176,114,118
-wAx: .byte 5,4,4,4,4,5
-wAy: .byte 5,4,5,5,5,5
-asry: cmp #$80
- ror
- dey
- bne asry
  rts
 ; ============================================================ Funken (Bitpaar 11), mit Zurueckschreiben des Bildes
 undo: ldx un
@@ -1300,47 +670,7 @@ psys: lda tick        ; Glitzerspur des Falters
  lda #40
  sta k6
  jsr qnew
-: jsr rnd8            ; Wetter der vier Welten
- and #7
- cmp #5
- bcs ps1
- tay
- jsr rnd8
- and emM,y
- clc
- adc emX,y
- sta k2
- jsr rnd8
- and emN,y
- clc
- adc emY,y
- sta k3
- jsr rnd8
- and #15
- sec
- sbc #8
- clc
- adc emU,y
- sta k4
- lda emV,y
- sta k5
- lda emL,y
- sta k6
- jsr qnew
-ps1: lda acc
- cmp #20
- bne ps2
- jsr rnd8            ; Licht stroemt aus dem Mond
- sta k4
- jsr rnd8
- sta k5
- lda #MOONX
- sta k2
- lda #MOONY
- sta k3
- lda #28
- sta k6
- jsr qnew
+:
 ps2: ldx #NQ-1
 pq1: lda ql,x
  bne *+5
@@ -1433,14 +763,6 @@ pqk: lda #0
  sta ql,x
  beq pq9
 pm: .byte $c0,$30,$0c,$03
-;         Wald steigt, Schnee, Sumpfblasen, Glut aus dem Vulkan, Asche rechts
-emX: .byte 4,30,70,109,108
-emM: .byte 31,63,63,3,31
-emY: .byte 130,70,150,55,70
-emN: .byte 31,15,31,1,31
-emU: .byte 0,8,0,14,250
-emV: .byte 236,40,226,200,30
-emL: .byte 60,90,40,70,80
 ; ============================================================ Text
 .macro TX row,col,adr
  lda #<(adr)
@@ -1453,18 +775,50 @@ emL: .byte 60,90,40,70,80
 .endmacro
 ; Bild und Farben neu entpacken, Kopf- und Fusszeile
 drawall: jsr undo
- ldx #192            ; Bild und Farben dieser Karte aus dem REU
- lda pg
- beq :+
- ldx #204
-: txa
- pha
- jsr unpk
- pla
- clc
- adc #6
- tax
- jsr unpk
+ lda #0               ; schwarzes Bild mit ein paar Sternen
+ sta sp2
+ lda #$60
+ sta sp2+1
+ ldy #0
+ tya
+: sta (sp2),y
+ iny
+ bne :-
+ inc sp2+1
+ ldx sp2+1
+ cpx #$80
+ bne :-
+ ldx #0
+: lda #$6f
+ sta scr0,x
+ sta scr0+256,x
+ sta scr0+512,x
+ sta scr0+744,x
+ lda #1
+ sta col0,x
+ sta col0+256,x
+ sta col0+512,x
+ sta col0+744,x
+ inx
+ bne :-
+ ldx #90
+dws: jsr rnd8
+ sta sp2
+ jsr rnd8
+ and #$1f
+ cmp #$1c
+ bcs :+
+ adc #$63
+ sta sp2+1
+ jsr rnd8
+ and #3
+ tay
+ lda pm,y
+ ldy #0
+ sta (sp2),y
+: dex
+ bne dws
+ jsr mklut
  jsr access
  jsr static
  ldx #39
@@ -1482,11 +836,10 @@ drawall: jsr undo
  TX 0,1,tS
  TX 0,24,tR
  TX 1,1,tL
- TX 1,28,tF
  ldx #0               ; Sterne zaehlen
  stx k2
  stx k3
-: jsr gF
+cnt1: lda svF,x
  bpl :+
  inc k3
  and #3
@@ -1494,8 +847,8 @@ drawall: jsr undo
  adc k2
  sta k2
 : inx
- cpx #20
- bne :--
+ cpx #88
+ bne cnt1
  lda k3
  pha
  lda k2
@@ -1546,6 +899,18 @@ dig1: stx k4
 num2: stx sp1
  sty sp1+1
  ldx #0
+ cmp #100
+ bcc :+
+: cmp #100
+ bcc :+
+ sbc #100
+ inx
+ bcs :-
+: pha
+ txa
+ jsr dig1
+ pla
+ ldx #0
 : cmp #10
  bcc :+
  sbc #10
@@ -1556,180 +921,7 @@ num2: stx sp1
  jsr dig1
  pla
  jmp dig1
-; ---- Fusszeilen fuer den aktuellen Knoten vorbereiten, type schreibt sie nach und nach
-info: ldx #79
- lda #0
-: sta ibuf,x
- dex
- bpl :-
- jsr gidx
- ldx node
- lda node5,x
- sta iw
- cmp #4              ; Welt: 0-7, 8 = jenseits
- bne :+
- lda #8
- bne :++
-: ldy pg
- beq :+
- clc
- adc #4
-: sta iwn
- tay
- lda wnL,y
- sta sp2
- lda wnH,y
- sta sp2+1
- ldx #1
- jsr icpy
- ldx gi
- lda lvEv,x
- ldx node
- cpx #20
- beq :+
- ldy isboss,x
- beq :+
- lda #8
-: tay
- lda evTL,y
- sta sp2
- lda evTH,y
- sta sp2+1
- lda evTn,y
- tax
- jsr icpy
- ldx gi
- lda lnL,x
- sta sp2
- lda lnH,x
- sta sp2+1
- ldx #45
- lda node
- cmp #20
- beq if2
- lda iwn
- clc
- adc #17
- sta ibuf+41
- lda #'-'
- sta ibuf+42
- ldy node
- lda nodem,y
- clc
- adc #17
- sta ibuf+43
-if2: jsr icpy
- lda #'*'
- ldx node
- cpx #20
- beq :+
- sta ibuf+74
- sta ibuf+76
- sta ibuf+78
-: ldx #39             ; Farben
-: ldy iwn
- lda wcol,y
- sta $d800+920,x
- lda #1
- cpx #4
- bcs :+
- lda wcol,y
-: cpx #33
- bcc :+
- lda #11
-: sta $d800+960,x
- dex
- bpl :---
- ldx #11
- lda #10
-: sta $d800+948,x
- dex
- bpl :-
- ldx node
- cpx #20
- beq :+
- jsr gF
- bpl :+
- and #3
- tay
- beq :+
- lda #7
- sta $d800+960+34
- dey
- beq :+
- sta $d800+960+36
- dey
- beq :+
- sta $d800+960+38
-: lda #0
- sta tpos
- rts
-; Textnummer des Knotens: 0-39, 40 Endkampf, 41 Mondtor
-gidx: lda node
- ldx pg
- beq :+
- clc
- adc #20
- bne :++
-: cmp #20
- bne :+
- lda #41
-: sta gi
- rts
-icpy: ldy #0
-: lda (sp2),y
- cmp #$ff
- beq :+
- sta ibuf,x
- inx
- iny
- bne :-
-: rts
-type: lda #2
- sta k6
-: ldx tpos
- cpx #40
- bcs :+
- lda #<(BMP+23*320)
- ldy #>(BMP+23*320)
- jsr ty1
- lda ibuf,x
- jsr putch
- lda #<(BMP+24*320)
- ldy #>(BMP+24*320)
- ldx tpos
- jsr ty1
- lda ibuf+40,x
- jsr putch
- inc tpos
- dec k6
- bne :-
-: rts
-ty1: sta sp1
- sty sp1+1
- txa
- asl
- asl
- asl
- bcc :+
- inc sp1+1
- clc
-: adc sp1
- sta sp1
- bcc :+
- inc sp1+1
-: rts
-wcol: .byte 13,14,5,10,3,7,10,15,7
-evTL: .byte <e0,<e1,<e2,<e3,<e4,<e5,<e6,<e7,<e8
-evTH: .byte >e0,>e1,>e2,>e3,>e4,>e5,>e6,>e7,>e8
-node5: .repeat 21,i
- .byte i/5
- .endrep
-nodem: .repeat 21,i
- .byte i .mod 5
- .endrep
 .include "menu.s"
-.include "names.inc"
 .include "txt_map.inc"
 r40l: .repeat 25,i
  .byte <(i*40)
@@ -1739,18 +931,6 @@ r40h: .repeat 25,i
  .endrep
 .include "tabdata.inc"
 ; ---- Variablen
-mMode: .byte 0
-fly: .byte 0
-ft: .byte 0
-fx0: .byte 0
-fy0: .byte 0
-fx1: .byte 0
-fy1: .byte 0
-nto: .byte 0
-node: .byte 0
-pg: .byte 0
-gi: .byte 0
-iwn: .byte 0
 msp: .byte 0
 acc: .byte 0
 mx: .byte 0

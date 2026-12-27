@@ -7,7 +7,7 @@ from pack import pack,unpack
 CA=os.environ.get('CC65_BIN','')and os.environ['CC65_BIN'].rstrip('/')+'/'
 L={m[1]:int(m[0],16) for m in re.findall(r'al 00([0-9A-F]{4}) \.(\w+)\n',open(lbl).read())}
 for m in re.findall(r'(\w+)=\$([0-9A-F]+)',open(os.path.dirname(lbl)+'/aulab.inc').read()): L.setdefault(m[0],int(m[1],16))
-NEED='vb tick joy joyO ln evN evL bL1 bL2 sp0 sp1 sp2 sp3 t0 t1 input fired textat putch sfx au_tick sinT L21 L16 lit pXl ylo yhi cl320 ch320 svb svF svHi svNode sv_store sv_chk svOpt langd unpk sv_sum sv_sumx svC'.split()
+NEED='vb tick joy joyO ln evN evL bL1 bL2 sp0 sp1 sp2 sp3 t0 t1 input fired textat putch sfx au_tick sinT L21 L16 lit pXl ylo yhi cl320 ch320 svb svF svHi svNode sv_store sv_chk svOpt langd unpk sv_sum sv_sumx svC svm'.split()
 miss=[n for n in NEED if n not in L];assert not miss,('fehlt in main.lbl:',miss)
 open('mainlab.inc','w').write(''.join(f'{n}=${L[n]:04X}\n' for n in NEED))
 # --- Karte
@@ -51,13 +51,6 @@ t=by('mapx',x)+by('mapy',y)+by('mapcx',cx)+by('mapcy',cy)+by('nav',nav)+by('sq',
 t+='LVP:\n'+''.join(f' .byte >LUT+{P(i-44) if i>=44 else 0}\n' for i in range(44+36))
 t+=by('ease',ease)+by('flick',fl[:64])+by('wfont',WF)+by('fallM',fall(72,20,1.1))+by('fallN',fall(34,12,1.2))+by('fallX',fall(88,27,2.2))
 open('tabdata.inc','w').write(t);open('tables.inc','w').write(f'MOONX={MX}\nMOONY={MY}\n')
-# --- Kartenbewohner duerfen weder Levelpunkte noch einander verdecken
-wt=lambda n:[int(v) for v in re.search('(?m)^'+n+r': \.byte ([\d,]+)',open('world.s').read())[1].split(',')]
-WS=[round(127*math.sin(i*math.pi/128)) for i in range(256)]
-WP=[{((u+(WS[p]>>a))*2,v+(WS[(2*p+q)&255]>>c)) for p in range(256) for q in(40,41)} for u,v,a,c in zip(*map(wt,('wX','wY','wAx','wAy')))]
-for i,Q in enumerate(WP):
-    d=min(max(abs(p-u*2),abs(q-v)) for p,q in Q for u,v in zip(x[:20],y[:20]));assert d>=17,('Bewohner',i,'verdeckt einen Levelpunkt',d)
-    for R2 in WP[:i]: assert min(max(abs(p-u),abs(q-v)) for p,q in Q for u,v in R2)>=16,('Bewohner',i,'trifft einen anderen')
 # --- Assemblieren (zu weite Spruenge werden umgeschrieben)
 def asm(src,obj,args=''):
     inv=dict(beq='bne',bne='beq',bcc='bcs',bcs='bcc',bmi='bpl',bpl='bmi')
@@ -78,3 +71,13 @@ if __name__=='__main__':
     r=subprocess.run(f'{CA}ld65 -C world.cfg world.o -o ov_map.bin -Ln world.lbl -m world.map',shell=True,capture_output=True,text=True)
     if r.returncode: print(r.stderr);sys.exit(1)
     print('ov_map.bin',os.path.getsize('ov_map.bin'),'Byte; frei bis Puffer:',0x3440-os.path.getsize('ov_map.bin'))
+    # --- Karte: alle Namen aus dem Hauptprogramm, die karte.s nicht selbst hat
+    K=open('karte.s').read()+open('txt_kart.inc').read()+open('names.inc').read()+open('levels.inc').read()+open('../src/lang.inc').read()+open('../gfx/gfx.inc').read()
+    own=set(re.findall(r'(?m)^(\w+)(?::|\s*=)',K))|{'ease'}
+    open('karlab.inc','w').write(''.join(f'{n}=${v:04X}\n' for n,v in L.items() if re.match(r'^[A-Za-z_]\w*$',n) and n not in own))
+    open('kartab.inc','w').write(by('ease',ease))
+    open('karte.cfg','w').write('MEMORY { M: start=$A000,size=$1600,file="ov_karte.bin"; }\nSEGMENTS { CODE: load=M,type=rw; }\n')
+    asm('karte.s','karte.o')
+    r=subprocess.run(f'{CA}ld65 -C karte.cfg karte.o -o ov_karte.bin -Ln karte.lbl',shell=True,capture_output=True,text=True)
+    if r.returncode: print(r.stdout+r.stderr);sys.exit(1)
+    print('ov_karte.bin',os.path.getsize('ov_karte.bin'),'von',0x1600)

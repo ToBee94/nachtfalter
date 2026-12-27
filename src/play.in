@@ -14,17 +14,17 @@ sfx: stx sfsx
  rts
 sfsx: .byte 0
 sfsy: .byte 0
-; A: 0-7 Landschaft der Welt, 8 Titel, 9 Karte, 10 Endkampf, 11 Intro, 12 Zusatzmodul, 13-20 Sprites der Welt,
-; 21-22 Bosse der Welten 5/6, 23-27 Sprachen, 28 Leveldaten, 29 Musik Karte 2, 30-33 Kartenbilder
-loadst:
- asl
- sta t0
- asl
- adc t0
- clc
- adc #12
- tax
+; Nummern: items.inc (build.py). A = Nummer
+loadst: tax
  jmp unpk
+; Leveldaten von Level A nach lvl
+lvget: sta lvj+3
+ lda #<lvj
+ ldy #>lvj
+ jmp langd
+lvj: .word lvl,0
+ .byte $f7
+ .word 256
 off: lda #$0b
  sta $d011
  jsr frame0
@@ -33,6 +33,7 @@ on: jsr frame0
  lda #$3b
  sta $d011
  rts
+bosIt: .byte 0,0,0,0,IT_BOSS,IT_BOSS+1,0,0,0,0,0,0,IT_BOSS,IT_BOSS+1,IT_BOSS+2,IT_BOSS+3
 frame0: lda vb        ; nur warten
  beq frame0
  lda #0
@@ -90,7 +91,7 @@ wait: sta k0w
 : rts
 k0w: .byte 0
 k1w: .byte 0
-; ---- Sprache: Auftrag A/Y (C64-Adresse, REU-Adresse, Laenge) aus dem Sprachblock $F4:0000 holen
+; ---- Auftrag A/Y (C64-Adresse, REU-Adresse, Laenge) aus dem REU holen: Texte ($F6:4000), Level, Farben
 langd: sta sp0
  sty sp0+1
  ldy #6
@@ -128,16 +129,16 @@ mothfr: lda tick
  jsr loadst
 .endmacro
 intro: jsr off
- IDXSEL 11
+ IDXSEL IT_INTRO
  jsr $8000
  jmp title
 ; ------------------------------------------------------------ Titel
 title: jsr off
  jsr cls
  jsr clrobj
- lda #8
+ lda #IT_TITEL
  jsr loadst
- lda #8
+ lda #16
  jsr colset
  ldx #36            ; Logo hinter den Himmel legen
  jsr logoput
@@ -550,24 +551,39 @@ map: jsr off
  jsr song
 : lda #0
  sta fin
- IDXSEL 9
- jsr $8000
- sta level
- sta $df05         ; Leveldaten: eine Seite aus dem REU
+; Karte: der Falter fliegt durch die Landschaft der Welt, in der er steht (world/karte.s, liegt wie das Zusatzmodul bei $A000)
+kart1: lda svNode
+ jsr lvget
+ lda lvl
+ ldx svNode           ; der Endkampf haengt in der letzten Welt
+ cpx #LV_FINAL
+ bcc :+
+ lda #15
+:  sta stage
+ jsr loadst          ; Landschaften haben die Nummern 0-15
+ IDXSEL IT_KARTE
+ lda #3
+ sta ttl
  lda #0
- sta $df02
- sta $df04
- sta $df07
- sta $df09
- sta $df0a
- lda #>lvl
- sta $df03
- lda #$f7
- sta $df06
- lda #1
- sta $df08
- lda #$91
- sta $df01
+ sta nolit
+ sta lvl+8
+ lda stage
+ jsr colset
+ jsr $a000
+ cmp #255            ; andere Welt
+ beq kart1
+ cmp #254            ; Menue
+ bne kart2
+ lda #2
+ sta ttl
+ IDXSEL IT_MAP
+ jsr $8000
+ jsr off
+ jsr cls
+ jsr clrobj
+ jmp kart1
+kart2: sta level
+ jsr lvget
  lda #0
  sta chain
  lda #1
@@ -609,27 +625,23 @@ newstage: jsr off
  sta limit
  lda stage
  jsr loadst
- lda #12           ; Zusatzmodul und Sprites der Welt
+ lda #IT_EXT       ; Zusatzmodul und Sprites der Welt
  jsr loadst
- ldx #6
+ ldx #IT_SPR
  jsr unpk
  lda stage
  clc
- adc #13
+ adc #IT_SET
  jsr loadst
- lda stage         ; Bosse der Welten 5 und 6
- and #$fe
- cmp #4
- bne :+
- lda stage
- clc
- adc #17
+ ldx stage         ; Boss-Sprites, falls die Welt eigene hat
+ lda bosIt,x
+ beq :+
  jsr loadst
-: ldx #0            ; Musiksatz
+: ldx #IT_AUD        ; Musiksatz
  lda stage
- cmp #4
- bcc :+
- ldx #186
+ and #4
+ beq :+
+ ldx #IT_AUD2
 : cpx auSet
  beq :+
  stx auSet
@@ -822,7 +834,7 @@ sfx2: ldx #128
  jmp au_sfx
 ; ---- Endkampf: Overlay mit eigener Zeichenroutine
 finini: jsr off
- IDXSEL 10
+ IDXSEL IT_BOSSOV
  lda #1
  sta fin
  lda #0
@@ -1098,7 +1110,24 @@ ob1: lda oT,x
  lda frm
  lsr
  bcs ob8
-obg: lda oT,x
+obg: cpx #10          ; Einflug von oben oder unten
+ bcc obh
+ cpx #20
+ bcs obh
+ lda oE-10,x
+ beq obh
+ dec oE-10,x
+ asl
+ beq obh0
+ lda oY,x
+ bcs :+
+ adc #4
+ sec
+: sbc #2
+ sta oY,x
+ jmp ob8
+obh0: sta oE-10,x
+obh: lda oT,x
  asl
  tay
  lda obT,y
@@ -1661,7 +1690,7 @@ sc1: inc frm
  lda t0
  jsr sv_done
  lda level
- cmp #40
+ cmp #LV_FINAL
  beq finale
  jmp map
 
@@ -1673,6 +1702,13 @@ finale: lda #0
  lda #3
  sta stage
  jsr loadst
+ lda #IT_EXT        ; der Endkampf hat das Zusatzmodul ueberschrieben, der Zeichenkern braucht es
+ jsr loadst
+ lda #0
+ sta tX
+ sta tX+1
+ sta tX+2
+ sta tX+3
  lda #3
  jsr colset
  jsr on

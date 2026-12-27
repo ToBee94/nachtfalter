@@ -51,6 +51,13 @@ t=by('mapx',x)+by('mapy',y)+by('mapcx',cx)+by('mapcy',cy)+by('nav',nav)+by('sq',
 t+='LVP:\n'+''.join(f' .byte >LUT+{P(i-44) if i>=44 else 0}\n' for i in range(44+36))
 t+=by('ease',ease)+by('flick',fl[:64])+by('wfont',WF)+by('fallM',fall(72,20,1.1))+by('fallN',fall(34,12,1.2))+by('fallX',fall(88,27,2.2))
 open('tabdata.inc','w').write(t);open('tables.inc','w').write(f'MOONX={MX}\nMOONY={MY}\n')
+# --- Kartenbewohner duerfen weder Levelpunkte noch einander verdecken
+wt=lambda n:[int(v) for v in re.search('(?m)^'+n+r': \.byte ([\d,]+)',open('world.s').read())[1].split(',')]
+WS=[round(127*math.sin(i*math.pi/128)) for i in range(256)]
+WP=[{((u+(WS[p]>>a))*2,v+(WS[(2*p+q)&255]>>c)) for p in range(256) for q in(40,41)} for u,v,a,c in zip(*map(wt,('wX','wY','wAx','wAy')))]
+for i,Q in enumerate(WP):
+    d=min(max(abs(p-u*2),abs(q-v)) for p,q in Q for u,v in zip(x[:20],y[:20]));assert d>=17,('Bewohner',i,'verdeckt einen Levelpunkt',d)
+    for R2 in WP[:i]: assert min(max(abs(p-u),abs(q-v)) for p,q in Q for u,v in R2)>=16,('Bewohner',i,'trifft einen anderen')
 # --- Assemblieren (zu weite Spruenge werden umgeschrieben)
 def asm(src,obj,args=''):
     inv=dict(beq='bne',bne='beq',bcc='bcs',bcs='bcc',bmi='bpl',bpl='bmi')

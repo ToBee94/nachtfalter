@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.1 - 2026-12-27
+### Behoben
+- Kartenfiguren schwebten über den Levelpunkten. Ihre Bahnen halten jetzt auf beiden Karten Abstand, der Build prüft das
+
 ## 1.5.0 - 2026-12-27
 ### Neu
 - 20 neue Level: 40 Level in acht Welten, danach der Endkampf

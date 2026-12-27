@@ -1092,12 +1092,8 @@ hd1: lda tick
  sta wph,x
  tay
  lda sinT,y
- cmp #$80
- ror
- cmp #$80
- ror
- cmp #$80
- ror
+ ldy wAx,x           ; Ausschlag: 127 >> wAx
+ jsr asry
  clc
  adc wX,x
  asl
@@ -1105,19 +1101,13 @@ hd1: lda tick
  lda #0
  rol
  sta sXh+1,x
- tya
+ lda wph,x
  asl
  adc #40
  tay
  lda sinT,y
- cmp #$80
- ror
- cmp #$80
- ror
- cmp #$80
- ror
- cmp #$80
- ror
+ ldy wAy,x
+ jsr asry
  clc
  adc wY,x
  sta sY+1,x
@@ -1212,8 +1202,16 @@ wSh: .byte 2,2,3,3,3,2
 wBit: .byte $fd,$fb,$f7,$ef,$df,$bf
 wCo: .byte 13,4,3,14,8,13
 wSp: .byte 1,2,1,1,1,1
-wX: .byte 30,74,88,122,136,66
-wY: .byte 178,118,192,170,150,190
+; Mitte und Ausschlag der Bahnen: halten auf beiden Karten Abstand zu allen Levelpunkten (build.py prueft das)
+wX: .byte 54,54,74,122,122,93
+wY: .byte 176,118,174,176,114,118
+wAx: .byte 5,4,4,4,4,5
+wAy: .byte 5,4,5,5,5,5
+asry: cmp #$80
+ ror
+ dey
+ bne asry
+ rts
 ; ============================================================ Funken (Bitpaar 11), mit Zurueckschreiben des Bildes
 undo: ldx un
  beq un9
